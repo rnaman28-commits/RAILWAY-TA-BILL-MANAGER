@@ -1,0 +1,2402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1f3a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Railway TA" />
+  <title>Railway TA &amp; Conveyance Calculator</title>
+
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+      background-color: #0b1f3a;
+      color: #1e293b;
+      margin: 0;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+    }
+
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 42%, #132d52 0%, #0b1f3a 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 52px 24px 44px;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splashScreen.hide-splash {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .gold-text {
+      background: linear-gradient(180deg, #fff3c4 0%, #f3d085 45%, #c59b43 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(243, 208, 133, 0.28));
+    }
+    .loco-glow { filter: drop-shadow(0 0 20px rgba(243, 208, 133, 0.5)); }
+    #splashProgressBar {
+      width: 0%;
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #fde68a, #f59e0b, #fbbf24);
+      transition: width 0.22s linear;
+    }
+
+    #appLockOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9990;
+      background: radial-gradient(circle at 50% 30%, #14325c 0%, #0b1f3a 78%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 40px 24px 32px;
+      color: #fff;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    #appLockOverlay.hidden-lock {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      border: 2px solid #f3d085;
+      background: transparent;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .pin-dot.filled { background: #f3d085; transform: scale(1.12); }
+    .pin-key {
+      width: 66px;
+      height: 66px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+    .pin-key:active { background: rgba(243, 208, 133, 0.3); transform: scale(0.93); }
+    @keyframes shakePin {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-6px); }
+    }
+    .pin-shake { animation: shakePin 0.32s ease; }
+
+    .app-sheet {
+      background: #f8fafc;
+      border-top-left-radius: 30px;
+      border-top-right-radius: 30px;
+      min-height: calc(100vh - 86px);
+      box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.25);
+      padding-bottom: 96px;
+    }
+    .bento-card { transition: transform 0.14s ease, box-shadow 0.14s ease; }
+    .bento-card:active { transform: scale(0.97); }
+
+    .bottom-nav-btn { transition: all 0.15s ease; }
+    .bottom-nav-btn.active-nav {
+      color: #0b1f3a;
+      background: #e0ecff;
+      font-weight: 800;
+    }
+
+    .print-sheet {
+      font-family: 'Times New Roman', 'Noto Sans Devanagari', Arial, serif;
+      color: #000;
+      background: #fff;
+      padding: 6px;
+    }
+    .print-sheet table.rail-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 10.5px;
+      line-height: 1.25;
+    }
+    .print-sheet table.rail-table th,
+    .print-sheet table.rail-table td {
+      border: 1px solid #000;
+      padding: 3px 4px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .print-sheet table.rail-table th {
+      background-color: #ffffff !important;
+      color: #000 !important;
+      font-weight: bold;
+    }
+    .print-sheet table.emp-meta td {
+      border: 0;
+      text-align: left;
+      padding: 4px 6px;
+      font-size: 13px;
+    }
+    .dotted-fill {
+      display: inline-block;
+      border-bottom: 1px dotted #000;
+      padding: 0 10px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    @media print {
+      body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      .no-print, #splashScreen, #appLockOverlay, #rateManagerModal, #installHelpModal, #mobileBottomNav { display: none !important; }
+      .app-sheet { padding-bottom: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+      #appShell, #subViewContainer, #view-preview, #printContainer {
+        display: block !important;
+        background: #fff !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+      }
+      .print-sheet { padding: 0 !important; min-width: 0 !important; width: 100% !important; }
+      .sign-block { break-inside: avoid; }
+      @page { size: A4 landscape; margin: 7mm 8mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[10005] hidden max-w-[92vw]">
+    <div class="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-2xl text-white text-sm font-semibold bg-slate-900 border border-white/15">
+      <span id="toastIcon">&#9989;</span>
+      <span id="toastMsg">Saved</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-[10004] hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900" id="confirmTitle">Confirm Delete</h3>
+      <p class="text-sm text-slate-600 mt-1" id="confirmText">Are you sure?</p>
+      <div class="flex justify-end gap-2.5 mt-5">
+        <button id="confirmCancelBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100">Cancel</button>
+        <button id="confirmOkBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install App Guide Modal -->
+  <div id="installHelpModal" class="no-print fixed inset-0 z-[10003] hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-[#0b1f3a]">&#128242; Install App on Phone</h3>
+        <button onclick="document.getElementById('installHelpModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">&#10005;</button>
+      </div>
+      <div class="text-xs text-slate-700 space-y-2 leading-relaxed">
+        <p class="bg-blue-50 p-2.5 rounded-xl border border-blue-100">
+          <b>Android (Chrome):</b> Upar right side <b>&#8942; (3 Dots)</b> par tap karein &rarr; <b>"Install app"</b> ya <b>"Add to Home screen"</b> chunein.
+        </p>
+        <p class="bg-amber-50 p-2.5 rounded-xl border border-amber-100">
+          <b>iPhone (Safari):</b> Neeche <b>Share (&#9633;&#8593;)</b> button dabayein &rarr; <b>"Add to Home Screen"</b> chunein.
+        </p>
+        <p class="bg-emerald-50 p-2.5 rounded-xl border border-emerald-100">
+          <b>Android APK:</b> GitHub Actions se bani APK file install karne par yeh poora native app ki tarah kaam karega.
+        </p>
+      </div>
+      <button onclick="document.getElementById('installHelpModal').classList.add('hidden')" class="w-full bg-[#0b1f3a] text-white font-bold py-2.5 rounded-xl text-sm">
+        Got It
+      </button>
+    </div>
+  </div>
+
+  <!-- RATE LIST MANAGER MODAL -->
+  <div id="rateManagerModal" class="no-print fixed inset-0 z-[10000] hidden bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="bg-[#0b1f3a] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold">Depot / Station Rate List Manager</h3>
+          <p class="text-[11px] text-blue-200">Kisi bhi Depot ya Railway ki list likh kar ya photo se jodein</p>
+        </div>
+        <button onclick="closeRateManager(true)" class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center font-bold text-sm">&#10005;</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-[#0b1f3a]">Active Depot / Zone List:</label>
+            <button type="button" onclick="toggleNewDepotBox()" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">+ New Depot List</button>
+          </div>
+          <div class="flex gap-2">
+            <select id="mgrDepotSelect" onchange="switchManagerDepot(this.value)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-white text-[#0b1f3a]"></select>
+            <button id="deleteDepotBtn" type="button" onclick="deleteSelectedDepotList()" class="hidden px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold">Delete List</button>
+          </div>
+          <div id="newDepotBox" class="hidden pt-2 border-t border-slate-200 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="newDepotTitle" type="text" placeholder="List Name (e.g. ODG TRD Rate)" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white" />
+              <input id="newDepotBaseFrom" type="text" placeholder="Base Stn (e.g. ODG)" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white uppercase" />
+            </div>
+            <button type="button" onclick="createNewDepotList()" class="w-full bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl">&#10003; Create Empty Rate List</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+          <button type="button" id="mgrTabManual" onclick="switchMgrTab('MANUAL')" class="py-2 rounded-lg bg-[#0b1f3a] text-white">&#9997;&#65039; 1-by-1 Likh Kar</button>
+          <button type="button" id="mgrTabBulk" onclick="switchMgrTab('BULK')" class="py-2 rounded-lg text-slate-700">&#128203; Bulk Text</button>
+          <button type="button" id="mgrTabImage" onclick="switchMgrTab('IMAGE')" class="py-2 rounded-lg text-slate-700">&#128247; Photo / Scan</button>
+        </div>
+
+        <div id="mgrPanelManual" class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2.5">
+          <div class="text-xs font-bold text-[#0b1f3a]">Add Station Route (&#2319;&#2325;-&#2319;&#2325; &#2325;&#2352;&#2325;&#2375; &#2332;&#2379;&#2337;&#2364;&#2375;&#2306;)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600">From Stn *</label>
+              <input id="mgrFrom" type="text" placeholder="e.g. NSZ" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white uppercase" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600">To Station *</label>
+              <input id="mgrTo" type="text" placeholder="e.g. CHQ STN" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white uppercase" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600">Distance (KM)</label>
+              <input id="mgrKm" type="number" placeholder="e.g. 22" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600">Day &#8377; *</label>
+                <input id="mgrDay" type="number" placeholder="70" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-600">Night &#8377;</label>
+                <input id="mgrNight" type="number" placeholder="90" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="addSingleRateRow()" class="w-full bg-[#0b1f3a] text-white text-xs font-bold py-2.5 rounded-xl">+ Add Station to This List</button>
+        </div>
+
+        <div id="mgrPanelBulk" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl p-3 space-y-2">
+          <div class="text-xs font-bold text-amber-950">Ek sath kai stations likh kar jodein:</div>
+          <p class="text-[11px] text-slate-600 leading-snug">
+            Har line me likhein: <b>To Station, KM, Day Fare, Night Fare</b><br>
+            Udaharan: <code class="bg-white px-1.5 py-0.5 rounded text-[10px]">CHQ STN, 22, 70, 90</code>
+          </p>
+          <textarea id="mgrBulkText" rows="4" placeholder="CHQ STN, 22, 70, 90&#10;BKA STN, 12, 50, 60&#10;MDDP, 14, 50, 60" class="w-full p-2.5 rounded-xl border border-amber-300 text-xs font-mono bg-white"></textarea>
+          <button type="button" onclick="importBulkRateText()" class="w-full bg-amber-600 text-white text-xs font-bold py-2.5 rounded-xl">&#128229; Import All Lines into List</button>
+        </div>
+
+        <div id="mgrPanelImage" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2.5">
+          <div class="text-xs font-bold text-emerald-950">Rate Chart Photo Upload &amp; Auto-Scan</div>
+          <p class="text-[11px] text-slate-600">Apne depot ke rate chart ki photo upload karein&#8212;photo reference ke liye save hogi ya <b>Auto-Read</b> se stations list me bhar sakte hain.</p>
+          <label class="w-full flex items-center justify-center gap-2 bg-[#0b1f3a] text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer">
+            &#128247; Choose / Capture Rate Chart Photo
+            <input type="file" accept="image/*" onchange="handleRateChartPhotoUpload(event)" class="hidden" />
+          </label>
+          <div id="rateChartPreviewWrap" class="hidden space-y-2">
+            <img id="rateChartPreviewImg" src="" alt="Rate Chart" class="w-full max-h-48 object-contain rounded-xl border border-slate-300 bg-white" />
+            <div class="flex gap-2">
+              <button type="button" id="ocrScanBtn" onclick="scanRateChartImage()" class="flex-1 bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl">&#128269; Auto-Read Stations from Photo</button>
+              <button type="button" onclick="removeRateChartPhoto()" class="px-3 bg-red-50 text-red-700 border border-red-200 text-xs font-bold rounded-xl">Remove Photo</button>
+            </div>
+            <div id="ocrStatusText" class="text-[11px] font-semibold text-emerald-800 hidden"></div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-slate-800">Stations in Selected List (<span id="mgrRouteCount">0</span>)</h4>
+            <span class="text-[10px] text-slate-500">Tap &#128465;&#65039; to remove</span>
+          </div>
+          <div id="mgrRoutesList" class="space-y-1.5 max-h-52 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button onclick="closeRateManager(true)" class="bg-[#0b1f3a] text-white text-xs font-bold px-5 py-2.5 rounded-xl">Done &amp; Use This List</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. SPLASH SCREEN -->
+  <div id="splashScreen">
+    <div class="h-4"></div>
+    <div class="flex flex-col items-center text-center max-w-xs w-full">
+      <svg class="w-48 h-40 loco-glow mb-3" viewBox="0 0 260 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M135 46C125 32 145 18 168 18C188 18 205 26 222 22C210 34 190 36 172 34C158 33 148 40 145 48" fill="#f7dfa4" opacity="0.9"/>
+        <rect x="44" y="88" width="54" height="58" rx="4" stroke="#f3d085" stroke-width="3.5" fill="#0e2647"/>
+        <rect x="52" y="96" width="18" height="22" rx="2" stroke="#f3d085" stroke-width="2.5" fill="#173866"/>
+        <rect x="74" y="96" width="16" height="22" rx="2" stroke="#f3d085" stroke-width="2.5" fill="#173866"/>
+        <path d="M38 88C54 78 88 78 104 88" stroke="#f3d085" stroke-width="4" stroke-linecap="round"/>
+        <path d="M98 92H178V142H98V92Z" fill="#0e2647" stroke="#f3d085" stroke-width="3.5"/>
+        <ellipse cx="178" cy="117" rx="18" ry="25" fill="#132f57" stroke="#f3d085" stroke-width="3.5"/>
+        <circle cx="182" cy="117" r="9" fill="#fff3c4" stroke="#c59b43" stroke-width="2.5"/>
+        <path d="M158 92L153 60H171L166 92" fill="#0e2647" stroke="#f3d085" stroke-width="3.5" stroke-linejoin="round"/>
+        <rect x="150" y="55" width="24" height="6" rx="2" fill="#f3d085"/>
+        <path d="M124 92C124 81 140 81 140 92" fill="#0e2647" stroke="#f3d085" stroke-width="3.5"/>
+        <path d="M174 142L204 164H162L168 142" fill="#0e2647" stroke="#f3d085" stroke-width="3" stroke-linejoin="round"/>
+        <line x1="172" y1="149" x2="192" y2="164" stroke="#f3d085" stroke-width="2"/>
+        <line x1="168" y1="156" x2="180" y2="164" stroke="#f3d085" stroke-width="2"/>
+        <circle cx="72" cy="154" r="14" fill="#0b1f3a" stroke="#f3d085" stroke-width="3.5"/>
+        <circle cx="72" cy="154" r="5" fill="#f3d085"/>
+        <circle cx="106" cy="154" r="14" fill="#0b1f3a" stroke="#f3d085" stroke-width="3.5"/>
+        <circle cx="106" cy="154" r="5" fill="#f3d085"/>
+        <circle cx="138" cy="156" r="12" fill="#0b1f3a" stroke="#f3d085" stroke-width="3.5"/>
+        <circle cx="138" cy="156" r="4" fill="#f3d085"/>
+        <line x1="68" y1="154" x2="142" y2="156" stroke="#fff3c4" stroke-width="3" stroke-linecap="round"/>
+        <line x1="34" y1="170" x2="215" y2="170" stroke="#f3d085" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <h1 class="gold-text text-4xl font-black tracking-wide leading-none">INDIAN</h1>
+      <h2 class="gold-text text-4xl font-black tracking-wide leading-tight mt-0.5">RAILWAYS</h2>
+      <div class="w-56 h-2.5 rounded-full bg-white/15 overflow-hidden mt-6 p-0.5 border border-amber-200/30">
+        <div id="splashProgressBar"></div>
+      </div>
+      <div id="splashPercentText" class="text-[11px] text-amber-200/90 font-semibold mt-2 tracking-wider">Loading App... 0%</div>
+    </div>
+    <div class="px-5 py-2 rounded-full bg-[#d2b47c] text-[#0b1f3a] text-xs font-extrabold tracking-wide shadow-lg">
+      TA &amp; Conveyance Calculator
+    </div>
+  </div>
+
+  <!-- 2. 4-DIGIT PIN APP LOCK + GMAIL RECOVERY -->
+  <div id="appLockOverlay" class="no-print hidden-lock">
+    <div class="flex flex-col items-center text-center mt-3">
+      <div class="w-14 h-14 rounded-2xl bg-amber-300/15 border border-amber-300/40 flex items-center justify-center text-2xl mb-2.5 shadow-lg">&#128274;</div>
+      <h2 class="text-xl font-extrabold tracking-tight text-white">Railway TA Locked</h2>
+      <p id="lockSubMsg" class="text-xs text-blue-200 mt-1">Enter your 4-digit PIN to unlock</p>
+      <div id="pinDotsContainer" class="flex items-center gap-4 mt-5">
+        <span class="pin-dot" id="dot0"></span>
+        <span class="pin-dot" id="dot1"></span>
+        <span class="pin-dot" id="dot2"></span>
+        <span class="pin-dot" id="dot3"></span>
+      </div>
+      <p id="pinErrorText" class="text-xs font-bold text-red-400 h-4 mt-2"></p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3.5 max-w-[250px] w-full place-items-center my-2">
+      <button type="button" class="pin-key" onclick="pressPinKey('1')">1</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('2')">2</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('3')">3</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('4')">4</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('5')">5</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('6')">6</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('7')">7</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('8')">8</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('9')">9</button>
+      <button type="button" class="pin-key text-sm font-bold text-amber-200" onclick="clearPinEntry()">CLR</button>
+      <button type="button" class="pin-key" onclick="pressPinKey('0')">0</button>
+      <button type="button" class="pin-key text-lg" onclick="backspacePinEntry()">&#9003;</button>
+    </div>
+
+    <div class="flex flex-col items-center gap-2">
+      <div class="text-[11px] text-blue-200/80 text-center">Offline mode: PIN recovery by Gmail will be added later.</div>
+      <div class="text-[11px] text-blue-200/70">Indian Railways &bull; Offline &amp; Cloud Security</div>
+    </div>
+  </div>
+
+  <!-- 3. MAIN APP SHELL -->
+  <div id="appShell" class="max-w-lg mx-auto min-h-screen flex flex-col">
+    <header class="no-print px-5 pt-4 pb-3 flex items-center justify-between text-white sticky top-0 z-40 bg-[#0b1f3a]">
+      <div class="flex items-center gap-2.5">
+        <button id="backHomeBtn" onclick="navigateBack()" class="hidden w-9 h-9 rounded-xl bg-white/15 active:scale-95 flex items-center justify-center text-base font-bold">&larr;</button>
+        <div>
+          <h1 id="topHeaderTitle" class="text-xl font-bold tracking-tight">Indian Railways</h1>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="topHeaderSub" class="text-[11px] text-blue-200">Offline Mode &bull; 2026</span>
+            <span id="cloudStatusPill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-amber-200">&#9679; Offline</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="quickLockNowBtn" onclick="lockAppNow()" title="Lock App" class="hidden w-9 h-9 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-sm active:scale-95">&#128274;</button>
+        <button onclick="openSection('profile')" class="flex flex-col items-center active:scale-95 transition">
+          <img id="headerAvatar" src="https://placehold.co/96x96/e2e8f0/0b1f3a?text=IR" alt="Profile" class="w-11 h-11 rounded-full object-cover border-2 border-white shadow-md bg-white" />
+          <span id="headerShortName" class="text-[10px] font-bold tracking-wider uppercase mt-1 text-white/95">EMPLOYEE</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-sheet flex-1 px-4 pt-5">
+      <!-- HOME DASHBOARD -->
+      <div id="homeDashboard" class="space-y-3.5">
+        <!-- Install App Banner -->
+        <div id="installAppBanner" class="bg-gradient-to-r from-[#0b1f3a] to-[#193b6b] text-white rounded-2xl p-3.5 shadow-md flex items-center justify-between gap-3 border border-amber-300/30">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-300/20 border border-amber-300/40 flex items-center justify-center text-xl shrink-0">&#128242;</div>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-amber-200 tracking-wide">Install Railway TA App</div>
+              <div class="text-[11px] text-blue-100 truncate">Home screen par App ki tarah chalayein</div>
+            </div>
+          </div>
+          <button id="installAppBtn" onclick="triggerInstallApp()" class="bg-[#f3d085] text-[#0b1f3a] font-extrabold text-xs px-3.5 py-2 rounded-xl shadow-xs shrink-0 active:scale-95">
+            Install
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl px-3.5 py-2.5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div class="text-xs font-bold text-slate-600">Selected Month: <span id="dashMonthLabel" class="text-[#0b1f3a]">2026-12</span></div>
+          <input id="dashMonthPicker" type="month" onchange="changeActiveMonth(this.value)" class="text-xs font-bold text-[#0b1f3a] bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-3">
+            <button onclick="openSection('profile')" class="bento-card w-full bg-[#e6defc] rounded-2xl p-3.5 flex items-center gap-3 shadow-xs text-left">
+              <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-[#5b3cc4] shadow-xs shrink-0 text-lg">&#129706;</div>
+              <div>
+                <div class="font-bold text-slate-900 text-sm leading-tight">Profile</div>
+                <div class="text-[10px] font-semibold text-slate-600" id="tileLevelInfo">Level 1&#8211;5 &bull; &#8377;625</div>
+              </div>
+            </button>
+            <button onclick="openSection('ta')" class="bento-card w-full bg-[#cce6ff] rounded-2xl p-3.5 flex items-center gap-3 shadow-xs text-left">
+              <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-[#0066cc] shadow-xs shrink-0 text-lg">&#128197;</div>
+              <div>
+                <div class="font-bold text-slate-900 text-sm leading-tight">TA Bill</div>
+                <div class="text-[10px] font-semibold text-slate-600" id="tileTaCount">0 Entries</div>
+              </div>
+            </button>
+          </div>
+          <button onclick="openPreview('TA')" class="bento-card bg-[#ffd2bc] rounded-2xl p-4 flex flex-col justify-between shadow-xs text-left">
+            <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-[#d9531e] shadow-xs text-xl">&#129534;</div>
+            <div class="mt-3">
+              <div class="font-extrabold text-slate-900 text-base">TA Bill</div>
+              <div class="text-xs font-bold text-slate-700 mt-0.5">&#8377;<span id="tileTaTotal">0</span></div>
+              <div class="text-[10px] font-semibold text-slate-600 mt-0.5">Tap for GA 31 Print &rarr;</div>
+            </div>
+          </button>
+        </div>
+
+        <button onclick="openSection('conv')" class="bento-card w-full bg-[#9ce6b3] rounded-2xl px-4 py-3.5 flex items-center justify-between shadow-xs text-left">
+          <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-emerald-700 shadow-xs text-lg">&#128646;</div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm">Conveyance Bill (&#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354;)</div>
+              <div class="text-[11px] font-semibold text-slate-700" id="tileConvInfo">NSZ Rate List &bull; &#8377;0</div>
+            </div>
+          </div>
+          <span class="text-slate-700 font-bold">&rsaquo;</span>
+        </button>
+
+        <button onclick="openSection('summary')" class="bento-card w-full bg-[#9ee0ed] rounded-2xl px-4 py-3.5 flex items-center justify-between shadow-xs text-left">
+          <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-cyan-700 shadow-xs text-lg">&#128202;</div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm">Month Summary</div>
+              <div class="text-[11px] font-semibold text-slate-700">2026 Jan &#8211; Dec Records</div>
+            </div>
+          </div>
+          <span class="text-slate-700 font-bold">&rsaquo;</span>
+        </button>
+
+        <button onclick="openPreview('TA')" class="bento-card w-full bg-[#f7b5b5] rounded-2xl px-4 py-3.5 flex items-center justify-between shadow-xs text-left">
+          <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-red-600 shadow-xs text-lg">&#128196;</div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm">Download / Share PDF</div>
+              <div class="text-[11px] font-semibold text-slate-700">GA 31 SRC Official DOCX Layout</div>
+            </div>
+          </div>
+          <span class="text-red-800 text-lg">&#128279;</span>
+        </button>
+
+        <div class="bg-[#fce79c] rounded-2xl p-3.5 shadow-xs border border-amber-300/70 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center font-black text-base shadow-xs shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 48 48">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 text-sm">Offline App</div>
+          <div class="text-[11px] font-semibold text-slate-700">Your bills are saved on this phone</div>
+          <span class="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">Offline Ready</span>
+          </div>
+        </div>
+
+        <button onclick="openSection('settings')" class="bento-card w-full bg-[#e2e5ec] rounded-2xl px-4 py-3.5 flex items-center justify-between shadow-xs text-left">
+          <div class="flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center text-slate-700 shadow-xs text-lg">&#9881;&#65039;</div>
+            <div>
+              <div class="font-bold text-slate-900 text-sm">Setting &amp; PIN Lock</div>
+              <div class="text-[11px] font-semibold text-slate-600" id="tileLockStatus">App Lock: Off</div>
+            </div>
+          </div>
+          <span class="text-slate-600 font-bold">&rsaquo;</span>
+        </button>
+
+        <button onclick="openSection('help')" class="bento-card w-full bg-[#0b1f3a] text-white rounded-2xl px-4 py-3.5 flex items-center justify-center gap-2.5 shadow-md">
+          <span class="text-lg">&#128222;</span>
+          <span class="font-bold text-sm">Help &amp; Connect</span>
+        </button>
+      </div>
+
+      <!-- SUB-VIEWS CONTAINER -->
+      <div id="subViewContainer" class="hidden space-y-4">
+        <!-- SUB-VIEW 1: TA BILL ENTRY -->
+        <section id="view-ta" class="hidden space-y-4">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 class="text-base font-bold text-[#0b1f3a]">Add TA Journey</h2>
+              <span id="taRateBadge" class="text-xs font-bold bg-blue-50 text-[#0b1f3a] px-2.5 py-1 rounded-full">Level 1&#8211;5 &bull; &#8377;625</span>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-700 shrink-0">Pay Level / Rate:</label>
+                <select id="taQuickLevelSelect" onchange="handleLevelSelectChange(this.value, true)" class="flex-1 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white text-[#0b1f3a]">
+                  <option value="L1-5">Level 1 to 5 (&#8377;625 / day)</option>
+                  <option value="L6-8">Level 6 to 8 (&#8377;1000 / day)</option>
+                  <option value="L9-11">Level 9 to 11 (&#8377;1125 / day)</option>
+                  <option value="L12-13">Level 12 &amp; 13 (&#8377;1250 / day)</option>
+                  <option value="L14+">Level 14 &amp; Above (&#8377;1500 / day)</option>
+                  <option value="CUSTOM">Custom Rate (Manual)</option>
+                </select>
+              </div>
+              <div id="taCustomRateWrap" class="hidden flex items-center justify-between gap-2 pt-1">
+                <span class="text-xs font-semibold text-slate-600">Custom Daily Rate (&#8377;):</span>
+                <input id="taCustomRateInput" type="number" oninput="applyCustomRate(this.value)" placeholder="e.g. 625" class="w-28 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold text-right bg-white" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Date *</label>
+                <input id="taDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Distance (KM)</label>
+                <input id="taKm" type="number" oninput="checkEightKmRule(this.value)" placeholder="e.g. 45" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">TA Slab (%)</label>
+                <select id="taSlab" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                  <option value="1">100% (Above 12 Hrs)</option>
+                  <option value="0.7" selected>70% (6 to 12 Hrs)</option>
+                  <option value="0.3">30% (Up to 6 Hrs)</option>
+                  <option value="0">0% (Nil)</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Object of Journey (&#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2366; &#2313;&#2342;&#2381;&#2342;&#2375;&#2358;&#2381;&#2351;)</label>
+                <input id="taPurpose" type="text" placeholder="e.g. BKT AOH WORK AND OHE MAINTENANCE WORK" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+              </div>
+            </div>
+
+            <div id="eightKmAlert" class="hidden text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+              &#9888;&#65039; Railway Rule: TA is admissible only for journeys beyond 8 KM from headquarters.
+            </div>
+
+            <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2">
+              <div class="text-xs font-bold text-[#0b1f3a]">1. Outward Journey (&#2332;&#2366;&#2344;&#2375; &#2325;&#2366; &#2357;&#2367;&#2357;&#2352;&#2339;)</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="ot" type="text" placeholder="Train No. / Vehicle (e.g. DETC150/2)" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500">Time Left (&#2346;&#2381;&#2352;&#2360;&#2381;&#2341;&#2366;&#2344;)</label>
+                  <input id="od" type="time" onchange="autoCalcTaSlab()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500">Time Arrived (&#2310;&#2327;&#2350;&#2344;)</label>
+                  <input id="oa" type="time" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm bg-white" />
+                </div>
+                <input id="of" type="text" placeholder="From Stn *" class="px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+                <input id="oto" type="text" placeholder="To Stn *" class="px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+              </div>
+            </div>
+
+            <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3 space-y-2">
+              <div class="text-xs font-bold text-slate-800">2. Return Journey (&#2357;&#2366;&#2346;&#2360;&#2368; - Auto-swaps if blank)</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="rt" type="text" placeholder="Train No. / Vehicle (Auto-copies Outward if blank)" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500">Time Left (&#2346;&#2381;&#2352;&#2360;&#2381;&#2341;&#2366;&#2344;)</label>
+                  <input id="rd" type="time" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500">Time Arrived (&#2310;&#2327;&#2350;&#2344;)</label>
+                  <input id="ra" type="time" onchange="autoCalcTaSlab()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm bg-white" />
+                </div>
+                <input id="rf" type="text" placeholder="From (Auto)" class="px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+                <input id="rto" type="text" placeholder="To (Auto)" class="px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white uppercase" />
+              </div>
+            </div>
+
+            <button onclick="addTAEntry()" class="w-full bg-[#0b1f3a] text-white font-bold py-3.5 rounded-2xl shadow-md active:scale-98 text-sm">+ Add TA Journey Entry</button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[#0b1f3a]">Journeys (<span id="taCount">0</span>)</h3>
+              <button onclick="openPreview('TA')" class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl">&#128424;&#65039; Print TA Journal</button>
+            </div>
+            <div id="taListContainer" class="space-y-2"></div>
+            <div id="taSummaryBox" class="bg-blue-50 rounded-2xl p-3 text-xs space-y-1"></div>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 2: CONVEYANCE BILL -->
+        <section id="view-conv" class="hidden space-y-4">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2 gap-2">
+              <h2 class="text-base font-bold text-[#0b1f3a]">&#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354; (Conveyance)</h2>
+              <button type="button" onclick="openRateManager()" class="text-[11px] font-bold bg-[#0b1f3a] text-white px-3 py-1.5 rounded-full shadow-xs active:scale-95">&#10133; Add / Edit Rate List</button>
+            </div>
+
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                  <label class="block text-[10px] font-bold text-emerald-900 uppercase">Depot / Railway Rate List:</label>
+                  <select id="activeDepotSelect" onchange="changeActiveDepot(this.value)" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl border border-emerald-300 text-xs font-bold bg-white text-[#0b1f3a]"></select>
+                </div>
+                <div class="flex gap-1 bg-white p-0.5 rounded-lg border border-emerald-200 text-[11px] font-bold shrink-0 self-end">
+                  <button type="button" id="fareDayBtn" onclick="setFareShift('DAY')" class="px-2 py-1.5 rounded-md bg-emerald-600 text-white">Day</button>
+                  <button type="button" id="fareNightBtn" onclick="setFareShift('NIGHT')" class="px-2 py-1.5 rounded-md text-slate-600">Night</button>
+                </div>
+              </div>
+              <select id="nszRouteSelect" onchange="applyNszRoute()" class="w-full px-3 py-2 rounded-xl border border-emerald-300 text-sm font-semibold bg-white">
+                <option value="">-- Choose Station Route (Optional) --</option>
+              </select>
+              <div id="viewAttachedChartWrap" class="hidden flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-emerald-200">
+                <span class="text-[11px] font-bold text-emerald-900">&#128444;&#65039; Rate Chart Photo Saved</span>
+                <button type="button" onclick="toggleAttachedChartPreview()" class="text-xs font-bold text-blue-700 underline">Show / Hide Photo</button>
+              </div>
+              <img id="attachedChartFullImg" src="" alt="Depot Rate Chart" class="hidden w-full rounded-xl border border-slate-300 bg-white" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Date *</label>
+                <input id="cDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Mode</label>
+                <select id="cMode" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                  <option>Bus</option>
+                  <option>Auto / Taxi</option>
+                  <option>Own Bike</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">From *</label>
+                <input id="cFrom" type="text" value="NSZ" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">To *</label>
+                <input id="cTo" type="text" placeholder="Destination" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">One-Way KM *</label>
+                <input id="cKm" type="number" placeholder="KM" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">One-Way Fare (&#8377;) *</label>
+                <input id="cAmt" type="number" placeholder="&#8377;" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">&#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2366; &#2313;&#2342;&#2381;&#2342;&#2375;&#2358;&#2381;&#2351; (Purpose)</label>
+                <input id="cPurpose" type="text" value="OHE &#2325;&#2366;&#2352;&#2381;&#2351; &#2361;&#2375;&#2340;&#2369;" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="col-span-2 flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <input id="cIncludeReturn" type="checkbox" checked class="w-4 h-4 accent-[#0b1f3a]" />
+                <label for="cIncludeReturn" class="text-xs font-semibold text-slate-700">Include Return Row (&#8212; &#2357;&#2366;&#2346;&#2360;&#2368; &#8212;) automatically</label>
+              </div>
+            </div>
+
+            <button onclick="addConvEntry()" class="w-full bg-[#0b1f3a] text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">+ Add Conveyance Entry</button>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[#0b1f3a]">Entries (<span id="convCount">0</span>)</h3>
+              <button onclick="openPreview('CONV')" class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl">&#128424;&#65039; Print &#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354;</button>
+            </div>
+            <div id="convListContainer" class="space-y-2"></div>
+            <div class="bg-emerald-50 rounded-2xl p-3 flex justify-between items-center text-sm font-extrabold text-emerald-950">
+              <span>&#2351;&#2379;&#2327; (Grand Total)</span>
+              <span>&#8377;<span id="convTotalText">0</span></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 3: PROFILE + GMAIL LOGIN -->
+        <section id="view-profile" class="hidden space-y-4">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+            <div class="font-bold text-emerald-900">Offline storage active</div>
+            <p class="text-xs text-emerald-800">TA bills, employee profile and rate lists are saved on this phone. Gmail login and cloud backup are disabled in this version.</p>
+            <p class="text-[11px] text-emerald-700">Please export a backup regularly to protect your records.</p>
+          </div>
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 class="text-base font-bold text-[#0b1f3a]">Employee Profile</h2>
+              <button onclick="resetProfileFields()" class="text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-xl">&#8634; Clear Form</button>
+            </div>
+            <div class="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+              <img id="profilePreviewImg" src="https://placehold.co/96x96/e2e8f0/0b1f3a?text=IR" alt="Avatar" class="w-14 h-14 rounded-full object-cover border border-slate-300 bg-white" />
+              <div class="flex-1">
+                <label class="inline-block bg-[#0b1f3a] text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+                  &#128247; Upload Photo
+                  <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
+                </label>
+                <p class="text-[11px] text-slate-500 mt-1">Photo is compressed and saved on this phone.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Name (English) *</label>
+                  <input id="empName" type="text" placeholder="Enter Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">&#2344;&#2366;&#2350; (&#2361;&#2367;&#2344;&#2381;&#2342;&#2368; &#2350;&#2375;&#2306;)</label>
+                  <input id="empNameHindi" type="text" placeholder="&#2346;&#2370;&#2352;&#2366; &#2344;&#2366;&#2350; &#2361;&#2367;&#2344;&#2381;&#2342;&#2368; &#2350;&#2375;&#2306;" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Designation (&#2346;&#2342;&#2344;&#2366;&#2350;)</label>
+                  <input id="empDesig" type="text" placeholder="e.g. Technician-II (TRD)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">PF / HRMS No.</label>
+                  <input id="empId" type="text" placeholder="PF / HRMS ID" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+
+              <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-[#0b1f3a] mb-1">7th CPC Pay Level (&#2346;&#2375; &#2354;&#2375;&#2357;&#2354; &#2330;&#2369;&#2344;&#2375;&#2306;)</label>
+                  <select id="empPayLevel" onchange="handleLevelSelectChange(this.value, false)" class="w-full px-3 py-2 rounded-xl border border-blue-300 text-sm font-bold bg-white text-[#0b1f3a]">
+                    <option value="L1-5">Level 1 to Level 5 (&#8377;625 / day)</option>
+                    <option value="L6-8">Level 6 to Level 8 (&#8377;1000 / day)</option>
+                    <option value="L9-11">Level 9 to Level 11 (&#8377;1125 / day)</option>
+                    <option value="L12-13">Level 12 &amp; Level 13 (&#8377;1250 / day)</option>
+                    <option value="L14+">Level 14 &amp; Above (&#8377;1500 / day)</option>
+                    <option value="CUSTOM">Custom Rate (&#2309;&#2344;&#2381;&#2351; &#2352;&#2375;&#2335; &#2354;&#2367;&#2326;&#2375;&#2306;)</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Daily TA Rate (&#8377;)</label>
+                    <input id="empRate" type="number" oninput="onManualProfileRateInput(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-extrabold bg-white text-[#0b1f3a]" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Basic Pay (&#2357;&#2375;&#2340;&#2344;)</label>
+                    <input id="empBasic" type="number" placeholder="e.g. 29200" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Pay Scale / GP (&#2357;&#2375;&#2340;&#2344;&#2350;&#2366;&#2344;)</label>
+                  <input id="empPayScale" type="text" placeholder="e.g. Level-4 / 2400/-" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Headquarters (&#2350;&#2369;&#2326;&#2381;&#2351;&#2366;&#2354;&#2351;)</label>
+                  <input id="empHq" type="text" placeholder="e.g. SSE/TRD/NSZ" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Branch (&#2358;&#2366;&#2326;&#2366;)</label>
+                  <input id="empBranch" type="text" placeholder="e.g. TRD" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Division / District (&#2350;&#2306;&#2337;&#2354;)</label>
+                  <input id="empDivision" type="text" placeholder="e.g. BHOPAL" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+              </div>
+            </div>
+            <button onclick="saveProfile()" class="w-full bg-[#0b1f3a] text-white font-bold py-3.5 rounded-2xl shadow-md text-sm">&#128190; Save Profile</button>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 4: MONTH SUMMARY -->
+        <section id="view-summary" class="hidden space-y-3">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200">
+            <h2 class="text-base font-bold text-[#0b1f3a] mb-3">2026 Month-Wise Summary</h2>
+            <div id="yearSummaryList" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 5: SETTINGS -->
+        <section id="view-settings" class="hidden space-y-4">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">&#128272;</span>
+                <div>
+                  <h2 class="text-base font-bold text-[#0b1f3a]">App Lock (4-Digit PIN)</h2>
+                  <p class="text-[11px] text-slate-500">Protect your TA &amp; Conveyance bills</p>
+                </div>
+              </div>
+              <span id="settingsLockBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Disabled</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">New 4-Digit PIN</label>
+                <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="&#8226;&#8226;&#8226;&#8226;" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-[0.4em]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Confirm PIN</label>
+                <input id="confirmPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="&#8226;&#8226;&#8226;&#8226;" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-[0.4em]" />
+              </div>
+            </div>
+            <div class="flex gap-2.5">
+              <button onclick="saveAppPin()" class="flex-1 bg-[#0b1f3a] text-white font-bold py-3 rounded-2xl text-sm shadow-xs active:scale-98">&#128274; Set / Change PIN</button>
+              <button id="disablePinBtn" onclick="disableAppPin()" class="hidden px-4 bg-red-50 text-red-700 border border-red-200 font-bold py-3 rounded-2xl text-sm active:scale-98">Disable</button>
+            </div>
+            <p class="text-[11px] text-slate-500">
+              &#128161; PIN bhoolne par lock screen se Gmail ke zariye reset kiya ja sakta hai.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-3">
+            <h2 class="text-base font-bold text-[#0b1f3a]">Data Backup &amp; Reset</h2>
+            <button onclick="exportBackupJson()" class="w-full bg-blue-50 text-blue-900 font-bold py-3 rounded-2xl border border-blue-200 text-sm">&#11015;&#65039; Download All Data Backup (.json)</button>
+            <label class="w-full flex items-center justify-center bg-emerald-50 text-emerald-900 font-bold py-3 rounded-2xl border border-emerald-200 text-sm cursor-pointer">
+              &#11014;&#65039; Restore from Backup (.json)
+              <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
+            <button onclick="clearCurrentMonthData()" class="w-full bg-red-50 text-red-700 font-bold py-3 rounded-2xl border border-red-200 text-sm">&#128465;&#65039; Clear Selected Month Entries</button>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 6: HELP -->
+        <section id="view-help" class="hidden space-y-3">
+          <div class="bg-white rounded-3xl p-4 shadow-xs border border-slate-200 space-y-2.5 text-sm text-slate-700">
+            <h2 class="text-base font-bold text-[#0b1f3a]">Help &amp; Railway TA Rules</h2>
+            <p>&bull; <b>Multi-User Profile:</b> Har user apni Profile aur Gmail ID se login karke apna alag record rakh sakta hai. Logout karne par phone se purana account data hat jaata hai aur Gmail Cloud me safe rehta hai.</p>
+            <p>&bull; <b>Mobile Navigation:</b> Phone ke back button ya swipe-back gesture se aap seedha Home screen par wapas aa sakte hain.</p>
+            <p>&bull; <b>Pay Level Rates:</b> Level 1&#8211;5 (&#8377;625), Level 6&#8211;8 (&#8377;1000), Level 9&#8211;11 (&#8377;1125), Level 12&#8211;13 (&#8377;1250), Level 14+ (&#8377;1500).</p>
+            <p>&bull; <b>100% TA:</b> Absence from HQ exceeding 12 hours.</p>
+            <p>&bull; <b>70% TA:</b> Absence from HQ between 6 to 12 hours.</p>
+            <p>&bull; <b>30% TA:</b> Absence from HQ up to 6 hours (beyond 8 KM).</p>
+          </div>
+        </section>
+
+        <!-- SUB-VIEW 7: PRINT / PDF PREVIEW -->
+        <section id="view-preview" class="hidden space-y-3">
+          <div class="no-print bg-white rounded-2xl p-2.5 shadow-xs border border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+              <button id="prevTabTA" onclick="setPreviewType('TA')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0b1f3a] text-white">TA Journal (GA 31)</button>
+              <button id="prevTabCONV" onclick="setPreviewType('CONV')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700">&#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354;</button>
+            </div>
+            <button onclick="if(window.AndroidApp && window.AndroidApp.printPage){window.AndroidApp.printPage();}else{window.print();}" class="bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs">&#128424;&#65039; Print / Save PDF</button>
+          </div>
+          <div id="printContainer" class="bg-white rounded-2xl p-3 shadow-sm border border-slate-300 overflow-x-auto">
+            <div id="paperContent" class="print-sheet min-w-[920px]"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- FIXED MOBILE BOTTOM NAVIGATION BAR -->
+    <nav id="mobileBottomNav" class="no-print fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
+      <div class="max-w-lg w-full bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] grid grid-cols-5 gap-1 pointer-events-auto">
+        <button type="button" id="navBtn-home" onclick="goHome()" class="bottom-nav-btn active-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-600">
+          <span class="text-base leading-none mb-0.5">&#127968;</span>
+          <span>Home</span>
+        </button>
+        <button type="button" id="navBtn-ta" onclick="openSection('ta')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-600">
+          <span class="text-base leading-none mb-0.5">&#128197;</span>
+          <span>TA Bill</span>
+        </button>
+        <button type="button" id="navBtn-conv" onclick="openSection('conv')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-600">
+          <span class="text-base leading-none mb-0.5">&#128646;</span>
+          <span>Conveyance</span>
+        </button>
+        <button type="button" id="navBtn-preview" onclick="openPreview('TA')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-600">
+          <span class="text-base leading-none mb-0.5">&#128424;&#65039;</span>
+          <span>Print</span>
+        </button>
+        <button type="button" id="navBtn-profile" onclick="openSection('profile')" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-slate-600">
+          <span class="text-base leading-none mb-0.5">&#128100;</span>
+          <span>Profile</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    // ==================== PWA MANIFEST & INSTALL SETUP ====================
+    let deferredInstallPrompt = null;
+
+function setupPwaManifestAndSw() {
+      const manifestLink = document.getElementById("pwaManifestLink");
+      if (manifestLink) manifestLink.href = "./manifest.json";
+      const appleIcon = document.getElementById("appleTouchIconLink");
+      if (appleIcon) appleIcon.href = "./icon-192.png";
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        navigator.serviceWorker.register("./service-worker.js").catch((err) => {
+          console.warn("Offline service worker registration failed:", err);
+        });
+      }
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (standalone) document.getElementById("installAppBanner")?.classList.add("hidden");
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const banner = document.getElementById("installAppBanner");
+      if (banner) banner.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const banner = document.getElementById("installAppBanner");
+      if (banner) banner.classList.add("hidden");
+      showToast("Railway TA App Installed!", "\uD83C\uDF89");
+    });
+
+    async function triggerInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === "accepted") {
+          deferredInstallPrompt = null;
+          document.getElementById("installAppBanner").classList.add("hidden");
+        }
+      } else {
+        document.getElementById("installHelpModal").classList.remove("hidden");
+      }
+    }
+
+    // ==================== MOBILE HARDWARE BACK & HISTORY NAVIGATION ====================
+    let currentViewName = "home";
+    let lastBackPressTime = 0;
+
+    function updateBottomNavActive(viewName) {
+      ["home", "ta", "conv", "preview", "profile"].forEach((key) => {
+        const btn = document.getElementById("navBtn-" + key);
+        if (btn) btn.classList.toggle("active-nav", key === viewName);
+      });
+    }
+
+    function pushNavState(stateObj) {
+      try { history.pushState(stateObj, "", ""); } catch (e) {}
+    }
+
+    function navigateBack() {
+      if (history.length > 1 && currentViewName !== "home") {
+        history.back();
+      } else {
+        goHome(true);
+      }
+    }
+
+    window.addEventListener("popstate", (event) => {
+      if (!$("rateManagerModal").classList.contains("hidden")) {
+        closeRateManager(false);
+        return;
+      }
+      if (!$("installHelpModal").classList.contains("hidden")) {
+        $("installHelpModal").classList.add("hidden");
+        return;
+      }
+      if (!$("confirmModal").classList.contains("hidden")) {
+        $("confirmModal").classList.add("hidden");
+        return;
+      }
+
+      const targetView = (event.state && event.state.view) ? event.state.view : "home";
+      if (targetView === "home") {
+        if (currentViewName !== "home") {
+          goHome(true);
+        } else {
+          const now = Date.now();
+          if (now - lastBackPressTime < 2000) return;
+          lastBackPressTime = now;
+          pushNavState({ view: "home" });
+          showToast("Press back again to exit", "\uD83D\uDCF1");
+        }
+      } else {
+        openSection(targetView, true);
+      }
+    });
+
+    // ==================== OFFLINE-ONLY MODE ====================
+    // All application records are stored on this device using localStorage.
+    // Gmail / Firebase sync is intentionally disabled and can be added later.
+    function openFirebaseSetupModal() {
+      showToast("Gmail Login will be added in a future update", "ℹ️");
+    }
+    function closeFirebaseSetupModal() {}
+    function signInWithGmail() {
+      showToast("This version works offline. Gmail Login is disabled.", "ℹ️");
+    }
+    function recoverPinViaGmail() {
+      showToast("Gmail PIN recovery will be added later.", "ℹ️");
+    }
+    function signOutGmail() {}
+    function updateGmailAuthUI() {}
+    async function syncToCloudNow() {
+      showToast("Offline version: cloud sync is disabled.", "ℹ️");
+    }
+    async function restoreFromCloudNow() {
+      showToast("Offline version: cloud restore is disabled.", "ℹ️");
+    }
+    function autoPullOrInitCloud() {}
+    function handlePostGmailSignIn() {}
+    function resetLocalSessionState() {}
+
+    function loadFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appData = {
+            ...appData,
+            ...parsed,
+            profile: { ...appData.profile, ...(parsed.profile || {}) },
+            records: parsed.records || {}
+          };
+          if (!appData.profile.payLevel) appData.profile.payLevel = detectLevelFromRate(appData.profile.rate);
+          if (!appData.depotLists || !Object.keys(appData.depotLists).length) {
+            appData.depotLists = {
+              NSZ_DEFAULT: {
+                id: "NSZ_DEFAULT",
+                title: "NSZ Rate List (Default)",
+                baseFrom: "NSZ",
+                chartImage: "",
+                routes: JSON.parse(JSON.stringify(DEFAULT_NSZ_ROUTES))
+              }
+            };
+          }
+          if (!appData.activeDepotId || !appData.depotLists[appData.activeDepotId]) {
+            appData.activeDepotId = Object.keys(appData.depotLists)[0];
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveToStorage(skipCloudTrigger = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        showToast("Storage limit reached (Try smaller photo)", "\u26A0\uFE0F");
+      }
+    }
+
+    function getActiveDepot() {
+      if (!appData.depotLists[appData.activeDepotId]) {
+        appData.activeDepotId = Object.keys(appData.depotLists)[0];
+      }
+      return appData.depotLists[appData.activeDepotId];
+    }
+
+    // ==================== DEPOT RATE LIST MANAGER ====================
+    function renderDepotSelectors() {
+      const lists = Object.values(appData.depotLists);
+      const activeId = getActiveDepot().id;
+      const optionsHtml = lists.map((d) =>
+        `<option value="${esc(d.id)}" ${d.id === activeId ? "selected" : ""}>${esc(d.title)} (${d.routes.length} routes)</option>`
+      ).join("");
+
+      if ($("activeDepotSelect")) $("activeDepotSelect").innerHTML = optionsHtml;
+      if ($("mgrDepotSelect")) $("mgrDepotSelect").innerHTML = optionsHtml;
+
+      const activeDepot = getActiveDepot();
+      if ($("cFrom") && !$("cTo").value) $("cFrom").value = activeDepot.baseFrom || "NSZ";
+
+      const hasPhoto = Boolean(activeDepot.chartImage);
+      $("viewAttachedChartWrap").classList.toggle("hidden", !hasPhoto);
+      if (hasPhoto) {
+        $("attachedChartFullImg").src = activeDepot.chartImage;
+      } else {
+        $("attachedChartFullImg").src = "";
+        $("attachedChartFullImg").classList.add("hidden");
+      }
+      populateNszDropdown();
+    }
+
+    function changeActiveDepot(depotId) {
+      if (!appData.depotLists[depotId]) return;
+      appData.activeDepotId = depotId;
+      saveToStorage();
+      const depot = getActiveDepot();
+      $("cFrom").value = depot.baseFrom || "NSZ";
+      $("attachedChartFullImg").classList.add("hidden");
+      renderDepotSelectors();
+      refreshDashboard();
+      showToast("Selected: " + depot.title, "\uD83D\uDCCB");
+    }
+
+    function toggleAttachedChartPreview() {
+      $("attachedChartFullImg").classList.toggle("hidden");
+    }
+
+    function openRateManager() {
+      $("rateManagerModal").classList.remove("hidden");
+      switchMgrTab("MANUAL");
+      syncManagerUI();
+      pushNavState({ view: currentViewName, modal: "rateManager" });
+    }
+
+    function closeRateManager(goBackHistory = false) {
+      $("rateManagerModal").classList.add("hidden");
+      renderDepotSelectors();
+      refreshDashboard();
+      if (goBackHistory && history.state && history.state.modal === "rateManager") history.back();
+    }
+
+    function toggleNewDepotBox() { $("newDepotBox").classList.toggle("hidden"); }
+
+    function createNewDepotList() {
+      const title = $("newDepotTitle").value.trim();
+      const baseFrom = $("newDepotBaseFrom").value.trim().toUpperCase() || "STN";
+      if (!title) {
+        showToast("Please enter Depot / List Name!", "\u26A0\uFE0F");
+        return;
+      }
+      const id = "DEPOT_" + Date.now();
+      appData.depotLists[id] = { id, title, baseFrom, chartImage: "", routes: [] };
+      appData.activeDepotId = id;
+      saveToStorage();
+      $("newDepotTitle").value = "";
+      $("newDepotBaseFrom").value = "";
+      $("newDepotBox").classList.add("hidden");
+      syncManagerUI();
+      showToast('Created "' + title + '"!', "\u2705");
+    }
+
+    function switchManagerDepot(depotId) {
+      if (!appData.depotLists[depotId]) return;
+      appData.activeDepotId = depotId;
+      saveToStorage();
+      syncManagerUI();
+    }
+
+    async function deleteSelectedDepotList() {
+      const depot = getActiveDepot();
+      if (depot.id === "NSZ_DEFAULT") {
+        showToast("Default NSZ list cannot be deleted", "\u26A0\uFE0F");
+        return;
+      }
+      if (!(await askConfirm("Delete Rate List?", 'Delete "' + depot.title + '" and all its routes?'))) return;
+      delete appData.depotLists[depot.id];
+      appData.activeDepotId = "NSZ_DEFAULT";
+      saveToStorage();
+      syncManagerUI();
+      showToast("Rate list deleted", "\uD83D\uDDD1\uFE0F");
+    }
+
+    function switchMgrTab(tab) {
+      $("mgrTabManual").className = tab === "MANUAL" ? "py-2 rounded-lg bg-[#0b1f3a] text-white" : "py-2 rounded-lg text-slate-700";
+      $("mgrTabBulk").className = tab === "BULK" ? "py-2 rounded-lg bg-[#0b1f3a] text-white" : "py-2 rounded-lg text-slate-700";
+      $("mgrTabImage").className = tab === "IMAGE" ? "py-2 rounded-lg bg-[#0b1f3a] text-white" : "py-2 rounded-lg text-slate-700";
+      $("mgrPanelManual").classList.toggle("hidden", tab !== "MANUAL");
+      $("mgrPanelBulk").classList.toggle("hidden", tab !== "BULK");
+      $("mgrPanelImage").classList.toggle("hidden", tab !== "IMAGE");
+    }
+
+    function syncManagerUI() {
+      renderDepotSelectors();
+      const depot = getActiveDepot();
+      $("mgrFrom").value = depot.baseFrom || "";
+      $("deleteDepotBtn").classList.toggle("hidden", depot.id === "NSZ_DEFAULT");
+
+      if (depot.chartImage) {
+        $("rateChartPreviewWrap").classList.remove("hidden");
+        $("rateChartPreviewImg").src = depot.chartImage;
+      } else {
+        $("rateChartPreviewWrap").classList.add("hidden");
+        $("rateChartPreviewImg").src = "";
+      }
+
+      $("mgrRouteCount").textContent = depot.routes.length;
+      $("mgrRoutesList").innerHTML = !depot.routes.length
+        ? '<div class="text-center py-4 text-xs text-slate-400 bg-slate-50 rounded-xl">Abhi is list me koi station nahi hai. Upar se likh kar ya photo scan karke jodein.</div>'
+        : depot.routes.map((r, i) => `
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-[#0b1f3a] truncate">${esc(r.from || depot.baseFrom)} &rarr; ${esc(r.to)} (${r.km || 0} KM)</div>
+              <div class="text-[11px] text-slate-600">Day: <b>&#8377;${r.day}</b> | Night: <b>&#8377;${r.night}</b></div>
+            </div>
+            <button type="button" onclick="deleteRouteFromDepot(${i})" class="text-red-600 bg-red-50 px-2.5 py-1 rounded-lg font-bold shrink-0">&#128465;&#65039;</button>
+          </div>
+        `).join("");
+    }
+
+    function addSingleRateRow() {
+      const depot = getActiveDepot();
+      const from = $("mgrFrom").value.trim().toUpperCase() || depot.baseFrom || "STN";
+      const to = $("mgrTo").value.trim().toUpperCase();
+      const km = Number($("mgrKm").value || 0);
+      const day = Number($("mgrDay").value || 0);
+      const night = Number($("mgrNight").value || day);
+
+      if (!to || !day) {
+        showToast("To Station aur Day Fare (\u20B9) zaroori hai!", "\u26A0\uFE0F");
+        return;
+      }
+      depot.routes.push({ from, to, km, day, night });
+      if (!depot.baseFrom) depot.baseFrom = from;
+      saveToStorage();
+      $("mgrTo").value = "";
+      $("mgrKm").value = "";
+      $("mgrDay").value = "";
+      $("mgrNight").value = "";
+      syncManagerUI();
+      showToast(from + " \u2192 " + to + " added!", "\u2705");
+    }
+
+    function importBulkRateText() {
+      const raw = $("mgrBulkText").value.trim();
+      if (!raw) {
+        showToast("Pehle lines likhein ya paste karein!", "\u26A0\uFE0F");
+        return;
+      }
+      const depot = getActiveDepot();
+      const lines = raw.split(/\r?\n/);
+      let added = 0;
+
+      lines.forEach((line) => {
+        const clean = line.trim();
+        if (!clean) return;
+        const parts = clean.split(/[,|\t]+/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          let from = depot.baseFrom || "STN", to = "", km = 0, day = 0, night = 0;
+          if (parts.length >= 5) {
+            from = parts[0].toUpperCase();
+            to = parts[1].toUpperCase();
+            km = Number(parts[2].replace(/[^\d.]/g, "")) || 0;
+            day = Number(parts[3].replace(/[^\d.]/g, "")) || 0;
+            night = Number(parts[4].replace(/[^\d.]/g, "")) || day;
+          } else if (parts.length === 4) {
+            to = parts[0].toUpperCase();
+            km = Number(parts[1].replace(/[^\d.]/g, "")) || 0;
+            day = Number(parts[2].replace(/[^\d.]/g, "")) || 0;
+            night = Number(parts[3].replace(/[^\d.]/g, "")) || day;
+          } else if (parts.length === 3) {
+            to = parts[0].toUpperCase();
+            km = Number(parts[1].replace(/[^\d.]/g, "")) || 0;
+            day = Number(parts[2].replace(/[^\d.]/g, "")) || 0;
+            night = day;
+          } else {
+            to = parts[0].toUpperCase();
+            day = Number(parts[1].replace(/[^\d.]/g, "")) || 0;
+            night = day;
+          }
+          if (to && day > 0) {
+            depot.routes.push({ from, to, km, day, night });
+            added++;
+          }
+        }
+      });
+
+      if (!added) {
+        showToast("Format sahi nahi mila. Example: CHQ STN, 22, 70, 90", "\u26A0\uFE0F");
+        return;
+      }
+      saveToStorage();
+      $("mgrBulkText").value = "";
+      syncManagerUI();
+      showToast(added + " stations list me jud gaye!", "\uD83D\uDCE5");
+    }
+
+    function deleteRouteFromDepot(idx) {
+      const depot = getActiveDepot();
+      depot.routes.splice(idx, 1);
+      saveToStorage();
+      syncManagerUI();
+      showToast("Station removed", "\uD83D\uDDD1\uFE0F");
+    }
+
+    function handleRateChartPhotoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const maxW = 1100;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const depot = getActiveDepot();
+          depot.chartImage = canvas.toDataURL("image/jpeg", 0.78);
+          saveToStorage();
+          syncManagerUI();
+          showToast("Rate Chart photo saved!", "\uD83D\uDCF7");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeRateChartPhoto() {
+      const depot = getActiveDepot();
+      depot.chartImage = "";
+      saveToStorage();
+      syncManagerUI();
+      showToast("Photo removed", "\uD83D\uDDD1\uFE0F");
+    }
+
+    async function scanRateChartImage() {
+      const depot = getActiveDepot();
+      if (!depot.chartImage) return;
+      const statusEl = $("ocrStatusText");
+      const btn = $("ocrScanBtn");
+      if (typeof Tesseract === "undefined") {
+        showToast("Internet required for first-time OCR scan", "\u26A0\uFE0F");
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "\u23F3 Reading Image...";
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "Photo se station aur kiraya padha ja raha hai...";
+
+      try {
+        const result = await Tesseract.recognize(depot.chartImage, "eng");
+        const lines = (result.data.text || "").split(/\r?\n/);
+        let foundCount = 0;
+
+        lines.forEach((ln) => {
+          const nums = ln.match(/\d+/g);
+          const labelPart = ln.replace(/[\d\u20B9Rs./\-:|]+/gi, " ").replace(/\s+/g, " ").trim().toUpperCase();
+          if (labelPart.length >= 2 && nums && nums.length >= 1) {
+            let km = 0, day = 0, night = 0;
+            if (nums.length >= 3) {
+              km = Number(nums[0]); day = Number(nums[1]); night = Number(nums[2]);
+            } else if (nums.length === 2) {
+              km = Number(nums[0]); day = Number(nums[1]); night = day;
+            } else {
+              day = Number(nums[0]); night = day;
+            }
+            if (day >= 10 && day <= 5000) {
+              depot.routes.push({ from: depot.baseFrom || "STN", to: labelPart.slice(0, 24), km, day, night });
+              foundCount++;
+            }
+          }
+        });
+
+        saveToStorage();
+        syncManagerUI();
+        statusEl.textContent = foundCount > 0
+          ? "\u2705 " + foundCount + " routes photo se padh kar list me jod diye gaye!"
+          : "\u26A0\uFE0F Photo se saaf text nahi mila. Aap 1-by-1 ya Bulk Text se likh kar jodein.";
+      } catch (err) {
+        statusEl.textContent = "\u26A0\uFE0F Scan fail hua. Photo saved hai, aap manually likh kar add kar sakte hain.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "\uD83D\uDD0D Auto-Read Stations from Photo";
+      }
+    }
+
+    // ==================== LEVEL & RATE LOGIC ====================
+    function detectLevelFromRate(rateVal) {
+      const r = Number(rateVal);
+      if (r === 625) return "L1-5";
+      if (r === 1000) return "L6-8";
+      if (r === 1125) return "L9-11";
+      if (r === 1250) return "L12-13";
+      if (r === 1500) return "L14+";
+      return "CUSTOM";
+    }
+
+    function recalculateCurrentMonthAmounts() {
+      const rate = Number(appData.profile.rate || 625);
+      getMonthBucket().ta.forEach((item) => { item.amount = rate * Number(item.slab || 0); });
+    }
+
+    function handleLevelSelectChange(levelKey, isFromTaTab = false) {
+      appData.profile.payLevel = levelKey;
+      if (PAY_LEVEL_RATES[levelKey]) appData.profile.rate = String(PAY_LEVEL_RATES[levelKey].rate);
+      recalculateCurrentMonthAmounts();
+      saveToStorage();
+      applyProfileUI();
+      refreshDashboard();
+      if (isFromTaTab) {
+        const info = PAY_LEVEL_RATES[levelKey];
+        showToast(info ? info.label + " Selected (\u20B9" + info.rate + "/day)" : "Custom Rate Mode", "\uD83D\uDCB0");
+      }
+    }
+
+    function applyCustomRate(val) {
+      const num = Number(val);
+      if (num > 0) {
+        appData.profile.payLevel = "CUSTOM";
+        appData.profile.rate = String(num);
+        recalculateCurrentMonthAmounts();
+        saveToStorage();
+        applyProfileUI();
+        refreshDashboard();
+      }
+    }
+
+    function onManualProfileRateInput(val) {
+      const detected = detectLevelFromRate(val);
+      appData.profile.payLevel = detected;
+      $("empPayLevel").value = detected;
+    }
+
+    // ==================== 4-DIGIT PIN APP LOCK ====================
+    let enteredPin = "";
+
+    function updateLockSettingsUI() {
+      const hasPin = Boolean(appData.appPin && appData.appPin.length === 4);
+      const badge = $("settingsLockBadge");
+      const disableBtn = $("disablePinBtn");
+      const tileStatus = $("tileLockStatus");
+      const quickLockBtn = $("quickLockNowBtn");
+
+      if (badge) {
+        badge.textContent = hasPin ? "Enabled (4-Digit PIN)" : "Disabled";
+        badge.className = hasPin ? "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800" : "text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+      }
+      if (disableBtn) disableBtn.classList.toggle("hidden", !hasPin);
+      if (tileStatus) tileStatus.textContent = hasPin ? "App Lock: Active \uD83D\uDD12" : "App Lock: Off";
+      if (quickLockBtn) quickLockBtn.classList.toggle("hidden", !hasPin);
+    }
+
+    function checkAndShowAppLock() {
+      const lockScreen = $("appLockOverlay");
+      if (!lockScreen) return;
+      if (appData.appPin && appData.appPin.length === 4) {
+        enteredPin = "";
+        renderPinDots();
+        $("pinErrorText").textContent = "";
+        lockScreen.classList.remove("hidden-lock");
+      } else {
+        lockScreen.classList.add("hidden-lock");
+      }
+    }
+
+    function lockAppNow() {
+      if (!appData.appPin || appData.appPin.length !== 4) return;
+      checkAndShowAppLock();
+      showToast("App Locked", "\uD83D\uDD12");
+    }
+
+    function renderPinDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = $("dot" + i);
+        if (dot) dot.classList.toggle("filled", i < enteredPin.length);
+      }
+    }
+
+    function pressPinKey(digit) {
+      if (enteredPin.length >= 4) return;
+      enteredPin += digit;
+      renderPinDots();
+      $("pinErrorText").textContent = "";
+      if (enteredPin.length === 4) {
+        setTimeout(() => {
+          if (enteredPin === appData.appPin) {
+            $("appLockOverlay").classList.add("hidden-lock");
+            enteredPin = "";
+            renderPinDots();
+          } else {
+            const dotsBox = $("pinDotsContainer");
+            dotsBox.classList.remove("pin-shake");
+            void dotsBox.offsetWidth;
+            dotsBox.classList.add("pin-shake");
+            $("pinErrorText").textContent = "Incorrect PIN. Try again.";
+            enteredPin = "";
+            renderPinDots();
+          }
+        }, 140);
+      }
+    }
+
+    function backspacePinEntry() {
+      if (!enteredPin.length) return;
+      enteredPin = enteredPin.slice(0, -1);
+      renderPinDots();
+    }
+
+    function clearPinEntry() {
+      enteredPin = "";
+      renderPinDots();
+      $("pinErrorText").textContent = "";
+    }
+
+    function saveAppPin() {
+      const p1 = $("newPinInput").value.trim();
+      const p2 = $("confirmPinInput").value.trim();
+      if (!/^\d{4}$/.test(p1)) {
+        showToast("Please enter a valid 4-digit numeric PIN", "\u26A0\uFE0F");
+        return;
+      }
+      if (p1 !== p2) {
+        showToast("Both PIN fields do not match!", "\u26A0\uFE0F");
+        return;
+      }
+      appData.appPin = p1;
+      saveToStorage();
+      $("newPinInput").value = "";
+      $("confirmPinInput").value = "";
+      updateLockSettingsUI();
+      showToast("4-Digit App Lock Enabled!", "\uD83D\uDD12");
+    }
+
+    async function disableAppPin() {
+      if (!(await askConfirm("Disable App Lock?", "Remove 4-digit PIN protection from this app?"))) return;
+      appData.appPin = "";
+      saveToStorage();
+      updateLockSettingsUI();
+      showToast("App Lock Disabled", "\uD83D\uDD13");
+    }
+
+    // ==================== SPLASH SCREEN ====================
+    let splashTimer = null;
+    function playSplashAnimation() {
+      const splash = $("splashScreen");
+      const bar = $("splashProgressBar");
+      const pctText = $("splashPercentText");
+      if (!splash || !bar) return;
+
+      checkAndShowAppLock();
+      clearInterval(splashTimer);
+      splash.classList.remove("hide-splash");
+      bar.style.width = "0%";
+      if (pctText) pctText.textContent = "Loading App... 0%";
+
+      let progress = 0;
+      splashTimer = setInterval(() => {
+        progress += 10;
+        if (progress > 100) progress = 100;
+        bar.style.width = progress + "%";
+        if (pctText) pctText.textContent = "Loading App... " + progress + "%";
+        if (progress >= 100) {
+          clearInterval(splashTimer);
+          setTimeout(() => splash.classList.add("hide-splash"), 240);
+        }
+      }, 110);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") playSplashAnimation();
+    });
+
+    function getMonthBucket(m = appData.month) {
+      if (!appData.records[m]) appData.records[m] = { ta: [], conv: [] };
+      return appData.records[m];
+    }
+
+    // ==================== HELPERS ====================
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const money = (n) => Number(n || 0).toFixed(2);
+
+    let toastTimer = null;
+    function showToast(msg, icon = "\u2705") {
+      $("toastMsg").textContent = msg;
+      $("toastIcon").textContent = icon;
+      $("toastBox").classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $("toastBox").classList.add("hidden"), 2600);
+    }
+
+    function askConfirm(title, text) {
+      return new Promise((resolve) => {
+        $("confirmTitle").textContent = title;
+        $("confirmText").textContent = text;
+        $("confirmModal").classList.remove("hidden");
+        $("confirmOkBtn").onclick = () => { $("confirmModal").classList.add("hidden"); resolve(true); };
+        $("confirmCancelBtn").onclick = () => { $("confirmModal").classList.add("hidden"); resolve(false); };
+      });
+    }
+
+    function numberToIndianWords(n) {
+      n = Math.round(Number(n) || 0);
+      if (n === 0) return "Rupees Zero Only";
+      const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+      const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+      const under = (x) => (x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""));
+      const group = (x) => (x >= 100 ? a[Math.floor(x / 100)] + " Hundred " + under(x % 100) : under(x));
+      let out = "";
+      [["Crore", 10000000], ["Lakh", 100000], ["Thousand", 1000], ["", 1]].forEach(([label, v]) => {
+        const q = Math.floor(n / v);
+        if (q) { out += group(q) + (label ? " " + label : "") + " "; n %= v; }
+      });
+      return "Rupees " + out.trim() + " Only";
+    }
+
+    function numberToUpperWordsNoRupees(n) {
+      n = Math.round(Number(n) || 0);
+      if (n === 0) return "ZERO";
+      const a = ["", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN"];
+      const b = ["", "", "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY", "EIGHTY", "NINETY"];
+      const under = (x) => (x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : ""));
+      const group = (x) => (x >= 100 ? a[Math.floor(x / 100)] + " HUNDRED " + under(x % 100) : under(x));
+      let out = "";
+      [["CRORE", 10000000], ["LAKH", 100000], ["THOUSAND", 1000], ["", 1]].forEach(([label, v]) => {
+        const q = Math.floor(n / v);
+        if (q) { out += group(q) + (label ? " " + label : "") + " "; n %= v; }
+      });
+      return out.trim();
+    }
+
+    function formatMonthName(ym) {
+      if (!ym || !ym.includes("-")) return ym;
+      const [y, m] = ym.split("-");
+      const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      return (names[Number(m) - 1] || m) + " " + y;
+    }
+
+    function formatHindiMonth(ym) {
+      if (!ym || !ym.includes("-")) return "";
+      const m = Number(ym.split("-")[1]);
+      const hindi = ["\u091C\u0928\u0935\u0930\u0940", "\u092B\u0930\u0935\u0930\u0940", "\u092E\u093E\u0930\u094D\u091A", "\u0905\u092A\u094D\u0930\u0948\u0932", "\u092E\u0908", "\u091C\u0942\u0928", "\u091C\u0941\u0932\u093E\u0908", "\u0905\u0917\u0938\u094D\u0924", "\u0938\u093F\u0924\u092E\u094D\u092C\u0930", "\u0905\u0915\u094D\u091F\u0942\u092C\u0930", "\u0928\u0935\u092E\u094D\u092C\u0930", "\u0926\u093F\u0938\u092E\u094D\u092C\u0930"];
+      return hindi[m - 1] || "";
+    }
+
+    function formatDocxDate(iso) {
+      if (!iso || !iso.includes("-")) return iso;
+      const [y, m, d] = iso.split("-");
+      return d + "/" + m + "/" + y;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso || !iso.includes("-")) return iso;
+      const [y, m, d] = iso.split("-");
+      return d + "-" + m + "-" + y.slice(2);
+    }
+
+    // ==================== NAVIGATION ====================
+    function goHome(fromPopState = false) {
+      currentViewName = "home";
+      $("homeDashboard").classList.remove("hidden");
+      $("subViewContainer").classList.add("hidden");
+      $("backHomeBtn").classList.add("hidden");
+      $("topHeaderTitle").textContent = "Indian Railways";
+      updateBottomNavActive("home");
+      refreshDashboard();
+      if (!fromPopState) {
+        try { history.replaceState({ view: "home" }, "", ""); } catch (e) {}
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openSection(sec, fromPopState = false) {
+      currentViewName = sec;
+      $("homeDashboard").classList.add("hidden");
+      $("subViewContainer").classList.remove("hidden");
+      $("backHomeBtn").classList.remove("hidden");
+      updateBottomNavActive(sec);
+
+      ["ta", "conv", "profile", "summary", "settings", "help", "preview"].forEach((id) => {
+        $("view-" + id).classList.toggle("hidden", id !== sec);
+      });
+
+      const titles = {
+        ta: "TA Bill Entry",
+        conv: "\u0905\u0928\u0941\u0937\u0902\u0917\u093F\u0915 \u092C\u093F\u0932 (Conveyance)",
+        profile: "Profile & Gmail Sync",
+        summary: "2026 Month Summary",
+        settings: "Settings & App Lock",
+        help: "Help & Rules",
+        preview: "GA 31 Official Print / PDF"
+      };
+      $("topHeaderTitle").textContent = titles[sec] || "Indian Railways";
+
+      if (sec === "summary") renderYearSummary();
+      if (sec === "preview") renderOfficialPaper();
+      if (sec === "settings") updateLockSettingsUI();
+      if (sec === "conv") renderDepotSelectors();
+      if (!fromPopState) pushNavState({ view: sec });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // ==================== PROFILE & MONTH ====================
+    function applyProfileUI() {
+      const p = appData.profile;
+      const levelKey = p.payLevel || detectLevelFromRate(p.rate);
+      const levelShort = (PAY_LEVEL_RATES[levelKey] && PAY_LEVEL_RATES[levelKey].label) || "Custom";
+
+      $("empName").value = p.name || "";
+      $("empNameHindi").value = p.nameHindi || "";
+      $("empDesig").value = p.desig || "";
+      $("empId").value = p.empid || "";
+      $("empPayLevel").value = levelKey;
+      $("empRate").value = p.rate || "625";
+      $("empBasic").value = p.basic || "";
+      $("empPayScale").value = p.payScale || "";
+      $("empBranch").value = p.branch || "TRD";
+      $("empHq").value = p.hq || "";
+      $("empDivision").value = p.division || "";
+
+      $("taQuickLevelSelect").value = levelKey;
+      $("taCustomRateWrap").classList.toggle("hidden", levelKey !== "CUSTOM");
+      if (levelKey === "CUSTOM") $("taCustomRateInput").value = p.rate || "";
+
+      const shortName = (p.name || "EMPLOYEE").toUpperCase().slice(0, 16);
+      $("headerShortName").textContent = shortName;
+      $("taRateBadge").textContent = levelShort + " \u2022 \u20B9" + (p.rate || 625);
+      $("tileLevelInfo").textContent = levelShort + " \u2022 \u20B9" + (p.rate || 625);
+
+      const defaultAvatar = "https://placehold.co/96x96/e2e8f0/0b1f3a?text=IR";
+      $("headerAvatar").src = p.photo || defaultAvatar;
+      $("profilePreviewImg").src = p.photo || defaultAvatar;
+    }
+
+    function saveProfile() {
+      const rateVal = $("empRate").value || "625";
+      const levelVal = $("empPayLevel").value || detectLevelFromRate(rateVal);
+      appData.profile = {
+        ...appData.profile,
+        name: $("empName").value.trim(),
+        nameHindi: $("empNameHindi").value.trim(),
+        desig: $("empDesig").value.trim(),
+        empid: $("empId").value.trim(),
+        payLevel: levelVal,
+        rate: rateVal,
+        basic: $("empBasic").value.trim(),
+        payScale: $("empPayScale").value.trim(),
+        branch: $("empBranch").value.trim(),
+        hq: $("empHq").value.trim(),
+        division: $("empDivision").value.trim()
+      };
+      recalculateCurrentMonthAmounts();
+      saveToStorage();
+      applyProfileUI();
+      refreshDashboard();
+      showToast("Profile & Pay Level saved!", "\uD83D\uDCBE");
+    }
+
+    function resetProfileFields() {
+      ["empName", "empNameHindi", "empDesig", "empId", "empBasic", "empPayScale", "empHq", "empDivision"].forEach((id) => $(id).value = "");
+      $("empBranch").value = "TRD";
+      $("empPayLevel").value = "L1-5";
+      $("empRate").value = "625";
+      showToast("Form cleared", "\u21BA");
+    }
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 256;
+          canvas.width = size;
+          canvas.height = size;
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          canvas.getContext("2d").drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          appData.profile.photo = canvas.toDataURL("image/jpeg", 0.8);
+          saveToStorage();
+          applyProfileUI();
+          showToast("Profile photo updated!", "\uD83D\uDCF7");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function changeActiveMonth(newMonth) {
+      if (!newMonth) return;
+      appData.month = newMonth;
+      saveToStorage();
+      $("dashMonthPicker").value = newMonth;
+      $("dashMonthLabel").textContent = newMonth;
+      $("topHeaderSub").textContent = "Offline Mode \u2022 " + newMonth.split("-")[0];
+      $("taDate").value = newMonth + "-01";
+      $("cDate").value = newMonth + "-01";
+      refreshDashboard();
+      showToast("Month: " + formatMonthName(newMonth), "\uD83D\uDCC5");
+    }
+
+    // ==================== TA BILL LOGIC ====================
+    function checkEightKmRule(val) {
+      const km = Number(val);
+      $("eightKmAlert").classList.toggle("hidden", !(km > 0 && km <= 8));
+    }
+
+    function autoCalcTaSlab() {
+      const dep = $("od").value;
+      const arr = $("ra").value;
+      if (!dep || !arr) return;
+      const [dh, dm] = dep.split(":").map(Number);
+      const [ah, am] = arr.split(":").map(Number);
+      let mins = (ah * 60 + am) - (dh * 60 + dm);
+      if (mins < 0) mins += 24 * 60;
+      const hrs = mins / 60;
+      if (hrs > 12) $("taSlab").value = "1";
+      else if (hrs >= 6) $("taSlab").value = "0.7";
+      else $("taSlab").value = "0.3";
+    }
+
+    function addTAEntry() {
+      const date = $("taDate").value;
+      const ofVal = $("of").value.trim().toUpperCase();
+      const otoVal = $("oto").value.trim().toUpperCase();
+      const otVal = $("ot").value.trim().toUpperCase();
+      if (!date || !ofVal || !otoVal) {
+        showToast("Date, From, and To are required!", "\u26A0\uFE0F");
+        return;
+      }
+      const rate = Number(appData.profile.rate || 625);
+      const slab = Number($("taSlab").value);
+      const bucket = getMonthBucket();
+
+      bucket.ta.push({
+        date,
+        km: $("taKm").value.trim(),
+        slab,
+        percent: Math.round(slab * 100),
+        purpose: $("taPurpose").value.trim().toUpperCase(),
+        amount: rate * slab,
+        o: [otVal, $("od").value, $("oa").value, ofVal, otoVal],
+        r: [
+          $("rt").value.trim().toUpperCase() || otVal,
+          $("rd").value,
+          $("ra").value,
+          $("rf").value.trim().toUpperCase() || otoVal,
+          $("rto").value.trim().toUpperCase() || ofVal
+        ]
+      });
+      bucket.ta.sort((a, b) => a.date.localeCompare(b.date));
+      saveToStorage();
+
+      ["taKm", "taPurpose", "ot", "od", "oa", "of", "oto", "rt", "rd", "ra", "rf", "rto"].forEach((id) => $(id).value = "");
+      $("eightKmAlert").classList.add("hidden");
+      refreshDashboard();
+      showToast("TA Journey added!", "\uD83D\uDE86");
+    }
+
+    async function deleteTAEntry(idx) {
+      if (!(await askConfirm("Delete TA Entry?", "Remove this journey entry?"))) return;
+      getMonthBucket().ta.splice(idx, 1);
+      saveToStorage();
+      refreshDashboard();
+      showToast("Entry removed", "\uD83D\uDDD1\uFE0F");
+    }
+
+    // ==================== CONVEYANCE LOGIC ====================
+    function populateNszDropdown() {
+      const sel = $("nszRouteSelect");
+      const depot = getActiveDepot();
+      const routes = depot.routes || [];
+      sel.innerHTML = `<option value="">-- Select from ${esc(depot.title)} (${appData.fareShift}) --</option>` +
+        routes.map((r, i) => {
+          const fromStn = r.from || depot.baseFrom || "STN";
+          return `<option value="${i}">${esc(fromStn)} &rarr; ${esc(r.to)} (${r.km || 0} KM | Day &#8377;${r.day} / Night &#8377;${r.night})</option>`;
+        }).join("");
+    }
+
+    function setFareShift(shift) {
+      appData.fareShift = shift;
+      $("fareDayBtn").className = shift === "DAY" ? "px-2 py-1.5 rounded-md bg-emerald-600 text-white" : "px-2 py-1.5 rounded-md text-slate-600";
+      $("fareNightBtn").className = shift === "NIGHT" ? "px-2 py-1.5 rounded-md bg-[#0b1f3a] text-white" : "px-2 py-1.5 rounded-md text-slate-600";
+      populateNszDropdown();
+      applyNszRoute();
+    }
+
+    function applyNszRoute() {
+      const idx = $("nszRouteSelect").value;
+      if (idx === "") return;
+      const depot = getActiveDepot();
+      const route = depot.routes[Number(idx)];
+      if (!route) return;
+      $("cFrom").value = route.from || depot.baseFrom || "NSZ";
+      $("cTo").value = route.to;
+      $("cKm").value = route.km || "";
+      $("cAmt").value = appData.fareShift === "NIGHT" ? route.night : route.day;
+    }
+
+    function addConvEntry() {
+      const date = $("cDate").value;
+      const from = $("cFrom").value.trim().toUpperCase();
+      const to = $("cTo").value.trim().toUpperCase();
+      const km = $("cKm").value.trim();
+      const amt = Number($("cAmt").value);
+      const purpose = $("cPurpose").value.trim() || "OHE \u0915\u093E\u0930\u094D\u092F \u0939\u0947\u0924\u0941";
+      const includeReturn = $("cIncludeReturn").checked;
+
+      if (!date || !from || !to || !amt) {
+        showToast("Date, From, To, and Fare are required!", "\u26A0\uFE0F");
+        return;
+      }
+
+      const bucket = getMonthBucket();
+      bucket.conv.push({ date, from, to, mode: $("cMode").value, km, amount: amt, purpose, includeReturn });
+      bucket.conv.sort((a, b) => a.date.localeCompare(b.date));
+      saveToStorage();
+
+      $("nszRouteSelect").value = "";
+      $("cTo").value = "";
+      $("cKm").value = "";
+      $("cAmt").value = "";
+      refreshDashboard();
+      showToast("Conveyance entry added!", "\uD83D\uDE8C");
+    }
+
+    async function deleteConvEntry(idx) {
+      if (!(await askConfirm("Delete Entry?", "Remove this conveyance entry?"))) return;
+      getMonthBucket().conv.splice(idx, 1);
+      saveToStorage();
+      refreshDashboard();
+      showToast("Entry removed", "\uD83D\uDDD1\uFE0F");
+    }
+
+    // ==================== RENDER DASHBOARD & LISTS ====================
+    function refreshDashboard() {
+      const bucket = getMonthBucket();
+      const rate = Number(appData.profile.rate || 625);
+      const depot = getActiveDepot();
+
+      const taTotal = bucket.ta.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const convTotal = bucket.conv.reduce((s, x) => s + Number(x.amount || 0) * (x.includeReturn ? 2 : 1), 0);
+
+      $("tileTaCount").textContent = bucket.ta.length + " Entries";
+      $("tileTaTotal").textContent = Math.round(taTotal);
+      $("tileConvInfo").textContent = (depot.baseFrom || "NSZ") + " List \u2022 " + bucket.conv.length + " Trips \u2022 \u20B9" + Math.round(convTotal);
+      $("taCount").textContent = bucket.ta.length;
+      $("convCount").textContent = bucket.conv.length;
+      $("convTotalText").textContent = money(convTotal);
+
+      $("taListContainer").innerHTML = !bucket.ta.length
+        ? `<div class="text-center py-4 text-xs text-slate-400">No TA journey added for ${appData.month}.</div>`
+        : bucket.ta.map((x, i) => `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-[#0b1f3a]">${esc(formatDocxDate(x.date))} &bull; ${x.percent}% (&#8377;${money(x.amount)})</div>
+              <div class="text-xs text-slate-700 font-semibold truncate">${esc(x.o[3])} &rarr; ${esc(x.o[4])} &rarr; ${esc(x.r[4])}</div>
+            </div>
+            <button onclick="deleteTAEntry(${i})" class="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-xl">Delete</button>
+          </div>
+        `).join("");
+
+      $("taSummaryBox").innerHTML = `
+        <div class="flex justify-between font-bold text-[#0b1f3a]">
+          <span>Grand Total (${bucket.ta.length} days @ &#8377;${rate})</span>
+          <span>&#8377;${Math.round(taTotal)}/-</span>
+        </div>
+        <div class="text-[11px] text-slate-600 font-medium">${numberToIndianWords(taTotal)}</div>
+      `;
+
+      $("convListContainer").innerHTML = !bucket.conv.length
+        ? `<div class="text-center py-4 text-xs text-slate-400">No conveyance entry added for ${appData.month}.</div>`
+        : bucket.conv.map((x, i) => {
+          const tripTotal = Number(x.amount) * (x.includeReturn ? 2 : 1);
+          return `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-emerald-800">${esc(x.date)} &bull; ${esc(x.from)} &harr; ${esc(x.to)} (${esc(x.km)} KM)</div>
+                <div class="text-[11px] text-slate-600">${esc(x.purpose)} &bull; ${x.includeReturn ? "Out + \u0935\u093E\u092A\u0938\u0940" : "One-Way"} (&#8377;${tripTotal})</div>
+              </div>
+              <button onclick="deleteConvEntry(${i})" class="text-xs font-bold text-red-600 bg-red-50 px-2.5 py-1.5 rounded-xl">Delete</button>
+            </div>
+          `;
+        }).join("");
+    }
+
+    function renderYearSummary() {
+      const year = appData.month.split("-")[0] || "2026";
+      const months = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+      $("yearSummaryList").innerHTML = months.map((m) => {
+        const ym = year + "-" + m;
+        const rec = appData.records[ym] || { ta: [], conv: [] };
+        const taSum = rec.ta.reduce((s, x) => s + Number(x.amount || 0), 0);
+        const convSum = rec.conv.reduce((s, x) => s + Number(x.amount || 0) * (x.includeReturn ? 2 : 1), 0);
+        return `
+          <div onclick="changeActiveMonth('${ym}'); goHome();" class="p-3 rounded-2xl border ${ym === appData.month ? "border-[#0b1f3a] bg-blue-50/50" : "border-slate-200 bg-slate-50"} flex justify-between items-center cursor-pointer">
+            <div>
+              <div class="text-xs font-bold text-slate-900">${formatMonthName(ym)}</div>
+              <div class="text-[11px] text-slate-500">TA: ${rec.ta.length} days &bull; Conv: ${rec.conv.length} trips</div>
+            </div>
+            <div class="text-right text-xs font-extrabold text-[#0b1f3a]">
+              <div>TA: &#8377;${Math.round(taSum)}</div>
+              <div class="text-emerald-700">Conv: &#8377;${Math.round(convSum)}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==================== OFFICIAL GA 31 SRC DOCX PRINT LAYOUT ====================
+    function setPreviewType(type) {
+      appData.previewType = type;
+      $("prevTabTA").className = type === "TA" ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0b1f3a] text-white" : "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700";
+      $("prevTabCONV").className = type === "CONV" ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0b1f3a] text-white" : "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700";
+      renderOfficialPaper();
+    }
+
+    function openPreview(type) {
+      setPreviewType(type);
+      openSection("preview");
+    }
+
+    function renderOfficialPaper() {
+      const isTA = appData.previewType === "TA";
+      const bucket = getMonthBucket();
+      const p = appData.profile;
+      const rate = Number(p.rate || 625);
+      const yearOnly = (appData.month || "2026-12").split("-")[0];
+      const monthNameEng = formatMonthName(appData.month).split(" ")[0].toUpperCase();
+      const monthNameHin = formatHindiMonth(appData.month);
+
+      if (isTA) {
+        const c70 = bucket.ta.filter((x) => Number(x.slab) === 0.7).length;
+        const c30 = bucket.ta.filter((x) => Number(x.slab) === 0.3).length;
+        const c100 = bucket.ta.filter((x) => Number(x.slab) === 1).length;
+
+        const r70 = rate * 0.7;
+        const r30 = rate * 0.3;
+        const r100 = rate * 1;
+
+        const sum70 = Math.round(r70 * c70);
+        const sum30 = Math.round(r30 * c30);
+        const sum100 = Math.round(r100 * c100);
+        const grandTotalRounded = sum70 + sum30 + sum100;
+
+        const entries = bucket.ta;
+        const totalRows = Math.max(entries.length, 1);
+        const summaryStartIdx = entries.length > 5 ? Math.max(entries.length - 5, 0) : 0;
+        const summarySpan = Math.max(entries.length - summaryStartIdx, 1);
+
+        const summaryHtml = `
+          <div style="text-align:left;font-size:10px;line-height:1.35;padding:3px 4px;">
+            <div style="text-align:center;font-weight:bold;text-decoration:underline;margin-bottom:2px;">SUMMARY</div>
+            <div style="font-size:9px;margin-bottom:2px;">Round off (Rate &#8377;${rate})</div>
+            <div>${String(c70).padStart(2, "0")} DAYS 70% &nbsp; ${r70.toFixed(2)}*${c70} = <b>${sum70}/-</b></div>
+            <div>${String(c30).padStart(2, "0")} DAYS 30% &nbsp; ${r30.toFixed(2)}*${c30} = <b>${sum30}/-</b></div>
+            <div>${String(c100).padStart(2, "0")} DAYS 100% ${r100}*${c100} = <b>${sum100}/-</b></div>
+            <div style="border-top:1px solid #000;margin-top:3px;padding-top:2px;font-weight:bold;text-align:right;">
+              TOTAL = ${grandTotalRounded}/-
+            </div>
+            <div style="font-weight:bold;font-size:9.5px;margin-top:2px;text-align:center;">
+              ${numberToUpperWordsNoRupees(grandTotalRounded)}
+            </div>
+          </div>
+        `;
+
+        const bodyHtml = !entries.length
+          ? `<tr>
+              <td colspan="10" style="padding:26px;color:#555;font-size:12px;">No TA journey entries added for ${esc(monthNameEng)} ${esc(yearOnly)}.</td>
+              <td colspan="2" style="vertical-align:top;">${summaryHtml}</td>
+            </tr>`
+          : entries.map((x, idx) => {
+              let rightColsHtml = "";
+              if (idx < summaryStartIdx) {
+                rightColsHtml = "<td></td><td></td>";
+              } else if (idx === summaryStartIdx) {
+                rightColsHtml = `<td colspan="2" rowspan="${summarySpan}" style="vertical-align:middle;background:#fff;">${summaryHtml}</td>`;
+              }
+              const rowAmt = rate * Number(x.slab || 0);
+              return `
+                <tr>
+                  <td style="white-space:nowrap;"><b>${esc(formatDocxDate(x.date))}</b></td>
+                  <td style="line-height:1.25;">${esc(x.o[0])}<br>${esc(x.r[0])}</td>
+                  <td style="line-height:1.25;">${esc(x.o[1] || "&mdash;")}<br>${esc(x.r[1] || "&mdash;")}</td>
+                  <td style="line-height:1.25;">${esc(x.o[2] || "&mdash;")}<br>${esc(x.r[2] || "&mdash;")}</td>
+                  <td style="line-height:1.25;"><b>${esc(x.o[3])}</b><br><b>${esc(x.r[3])}</b></td>
+                  <td style="line-height:1.25;"><b>${esc(x.o[4])}</b><br><b>${esc(x.r[4])}</b></td>
+                  ${idx === 0 ? `<td rowspan="${totalRows}" style="writing-mode:vertical-rl;transform:rotate(180deg);font-weight:bold;letter-spacing:1px;padding:6px 2px;font-size:10px;">OUT SIDE 8 KM</td>` : ""}
+                  <td><b>${x.percent}%</b></td>
+                  <td style="text-align:left;padding:3px 5px;font-size:10px;">${esc(x.purpose || "OHE MAINTENANCE WORK")}</td>
+                  <td style="white-space:nowrap;"><b>${Number.isInteger(rowAmt) ? rowAmt : rowAmt.toFixed(2)}/-</b></td>
+                  ${rightColsHtml}
+                </tr>
+              `;
+            }).join("");
+
+        const empNameUpper = esc((p.name || "____________________").toUpperCase());
+        const empNameHin = esc(p.nameHindi || p.name || "____________________");
+        const desigUpper = esc((p.desig || "&mdash;").toUpperCase());
+        const branchUpper = esc((p.branch || "TRD").toUpperCase());
+        const divUpper = esc((p.division || "&mdash;").toUpperCase());
+        const hqUpper = esc((p.hq || "&mdash;").toUpperCase());
+        const pfUpper = esc((p.empid || "&mdash;").toUpperCase());
+
+        $("paperContent").innerHTML = `
+          <div style="font-size:9.5px;display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px;">
+            <div style="font-weight:bold;">
+              &#2332;&#2368;.&#2319;.31 &#2319;&#2360; &#2310;&#2352; &#2360;&#2368; / &#2332;&#2368; 1677 / &#2332;&#2368; 69 &#2319;&#2347; / &#2332;&#2368; 69 &#2319;&#2347; / &#2319;<br>
+              GA 31 SRC / G 1677 / G 69 F / G 69 F/A
+            </div>
+            <div style="text-align:center;flex:1;">
+              <div style="font-size:15px;font-weight:bold;letter-spacing:0.4px;">&#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2349;&#2340;&#2381;&#2340;&#2366; &#2332;&#2352;&#2381;&#2344;&#2354; &nbsp; TRAVELLING ALLOWANCE JOURNAL</div>
+              <div style="font-size:12px;font-weight:bold;margin-top:1px;">&#2349;&#2366;&#2352;&#2340;&#2368;&#2351; &#2352;&#2375;&#2354; / Indian Railways</div>
+            </div>
+            <div style="text-align:right;font-size:10px;">
+              &#2344;&#2367;&#2351;&#2350; &#2332;&#2367;&#2360;&#2360;&#2375; &#2358;&#2366;&#2360;&#2367;&#2340; &#2361;&#2376; / Rule by which governed<br>
+              <span class="dotted-fill" style="min-width:110px;">RAILWAY ACT</span>
+            </div>
+          </div>
+
+          <div style="font-size:11px;margin:4px 0 3px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <div>&#2358;&#2366;&#2326;&#2366; / Branch <span class="dotted-fill" style="min-width:85px;">${branchUpper}</span></div>
+            <div>&#2350;&#2306;&#2337;&#2354;/&#2332;&#2367;&#2354;&#2366; / Division/District <span class="dotted-fill" style="min-width:110px;">${divUpper}</span></div>
+            <div>&#2350;&#2369;&#2326;&#2381;&#2351;&#2366;&#2354;&#2351; / Headquarters <span class="dotted-fill" style="min-width:140px;">${hqUpper}</span></div>
+          </div>
+
+          <div style="font-size:11px;line-height:1.45;margin-bottom:3px;">
+            <div>
+              <span class="dotted-fill" style="min-width:210px;">${empNameHin}</span>
+              &#2342;&#2381;&#2357;&#2366;&#2352;&#2366; &#2325;&#2367;&#2351;&#2375; &#2327;&#2351;&#2375; &#2325;&#2366;&#2352;&#2381;&#2351;&#2379;&#2306; &#2325;&#2366; &#2332;&#2352;&#2381;&#2344;&#2354;, &#2332;&#2367;&#2344;&#2325;&#2375; &#2348;&#2366;&#2352;&#2375; &#2350;&#2375;&#2306;
+              <span class="dotted-fill" style="min-width:95px;">${esc(monthNameHin)}</span>
+              <span class="dotted-fill" style="min-width:55px;">${esc(yearOnly)}</span>
+              &#2325;&#2375; &#2354;&#2367;&#2351;&#2375; &#2349;&#2340;&#2381;&#2340;&#2366; &#2350;&#2366;&#2306;&#2327;&#2366; &#2327;&#2351;&#2366; &#2361;&#2376; &#2404;
+            </div>
+            <div>
+              Journal of duties performed by
+              <span class="dotted-fill" style="min-width:225px;">${empNameUpper}</span>
+              for which allowance for
+              <span class="dotted-fill" style="min-width:110px;">${esc(monthNameEng)}</span>
+              <span class="dotted-fill" style="min-width:55px;">${esc(yearOnly)}</span>
+              is claimed.
+            </div>
+          </div>
+
+          <div style="font-size:11px;margin-bottom:5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div>&#2346;&#2342;&#2344;&#2366;&#2350; / Designation <span class="dotted-fill" style="min-width:150px;">${desigUpper}</span></div>
+            <div>&#2357;&#2375;&#2340;&#2344; / Pay <span class="dotted-fill" style="min-width:95px;">${esc(p.basic || "&mdash;")}/-</span></div>
+            <div>PF NO. <span class="dotted-fill" style="min-width:130px;">${pfUpper}</span></div>
+          </div>
+
+          <table class="rail-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:66px;">&#2350;&#2366;&#2361; &#2324;&#2352; &#2340;&#2366;&#2352;&#2368;&#2326;<br>Month &amp; Date</th>
+                <th rowspan="2" style="width:82px;">&#2327;&#2366;&#2337;&#2364;&#2368; &#2325;&#2366; &#2325;&#2381;&#2352;&#2350;&#2366;&#2306;&#2325;<br>Train No.</th>
+                <th rowspan="2" style="width:46px;">&#2346;&#2381;&#2352;&#2360;&#2381;&#2341;&#2366;&#2344; &#2360;&#2350;&#2351;<br>Time Left</th>
+                <th rowspan="2" style="width:46px;">&#2310;&#2327;&#2350;&#2344; &#2360;&#2350;&#2351;<br>Time Arrived</th>
+                <th colspan="2">&#2360;&#2381;&#2335;&#2375;&#2358;&#2344; / Station</th>
+                <th rowspan="2" style="width:26px;">&#2325;&#2367;.&#2350;&#2368;.<br>Kms.</th>
+                <th rowspan="2" style="width:42px;">&#2342;&#2367;&#2344;/&#2352;&#2366;&#2340;<br>Day/Night</th>
+                <th rowspan="2">&#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2366; &#2313;&#2342;&#2381;&#2342;&#2375;&#2358;&#2381;&#2351;<br>Object of Journey</th>
+                <th rowspan="2" style="width:56px;">&#2342;&#2352;<br>Rate</th>
+                <th rowspan="2" style="width:115px;font-size:9px;">&#2342;&#2370;&#2352;&#2368; &#2332;&#2367;&#2360;&#2325;&#2375; &#2354;&#2367;&#2351;&#2375; &#2346;&#2381;&#2352;&#2366;&#2311;&#2357;&#2375;&#2335; / &#2360;&#2366;&#2352;&#2381;&#2357;&#2332;&#2344;&#2367;&#2325; &#2360;&#2357;&#2366;&#2352;&#2368; &#2325;&#2366; &#2313;&#2346;&#2351;&#2379;&#2327; &#2325;&#2367;&#2351;&#2366; &#2327;&#2351;&#2366;<br>Distance for which Private/Public conveyance is used</th>
+                <th rowspan="2" style="width:95px;font-size:9px;">&#2342;&#2370;&#2352;&#2368;-&#2309;&#2344;&#2369;&#2360;&#2370;&#2330;&#2368; &#2325;&#2375; &#2350;&#2342; 20 &#2325;&#2366; &#2360;&#2306;&#2342;&#2352;&#2381;&#2349;<br>Reference to Item 20 in Schedule of Distance</th>
+              </tr>
+              <tr>
+                <th style="width:54px;">&#2360;&#2375;<br>From</th>
+                <th style="width:54px;">&#2340;&#2325;<br>To</th>
+              </tr>
+              <tr style="font-size:9.5px;background:#f8fafc;">
+                <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+              </tr>
+            </thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+
+          <div class="sign-block" style="margin-top:8px;font-size:9.8px;line-height:1.35;">
+            <p style="margin:0 0 3px;text-align:justify;">
+              &#2350;&#2376;&#2306; &#2346;&#2381;&#2352;&#2350;&#2366;&#2339;&#2367;&#2340; &#2325;&#2352;&#2340;&#2366; &#2361;&#2370;&#2306; &#2325;&#2367; &#2313;&#2346;&#2352;&#2381;&#2351;&#2369;&#2325;&#2381;&#2340; <span class="dotted-fill" style="min-width:155px;">${empNameHin}</span> &#2313;&#2360; &#2309;&#2357;&#2343;&#2367; &#2325;&#2375; &#2342;&#2380;&#2352;&#2366;&#2344;, &#2332;&#2367;&#2360;&#2325;&#2375; &#2354;&#2367;&#2351;&#2375; &#2311;&#2360; &#2348;&#2367;&#2354; &#2350;&#2375;&#2306; &#2349;&#2340;&#2381;&#2340;&#2366; &#2350;&#2366;&#2306;&#2327;&#2366; &#2327;&#2351;&#2366; &#2361;&#2376; &#2352;&#2375;&#2354;&#2357;&#2375; &#2325;&#2375; &#2325;&#2366;&#2352;&#2381;&#2351; &#2360;&#2375; &#2337;&#2381;&#2351;&#2370;&#2335;&#2368; &#2346;&#2352; &#2350;&#2369;&#2326;&#2381;&#2351;&#2366;&#2354;&#2351; &#2360;&#2381;&#2335;&#2375;&#2358;&#2344; &#2360;&#2375; &#2348;&#2366;&#2361;&#2352; &#2327;&#2351;&#2366; &#2341;&#2366; &#2404; &#2311;&#2360; &#2309;&#2343;&#2367;&#2325;&#2366;&#2352;&#2368; &#2344;&#2375; &#2352;&#2375;&#2354;&#2350;&#2366;&#2352;&#2381;&#2327;/&#2360;&#2350;&#2369;&#2342;&#2381;&#2352;&#2350;&#2366;&#2352;&#2381;&#2327;/&#2360;&#2337;&#2364;&#2325;-&#2357;&#2366;&#2361;&#2344;/&#2357;&#2366;&#2351;&#2369;&#2350;&#2366;&#2352;&#2381;&#2327; &#2360;&#2375; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2368; &#2324;&#2352; &#2311;&#2360;&#2375; &#2350;&#2369;&#2347;&#2381;&#2340; &#2346;&#2366;&#2360; &#2351;&#2366; &#2360;&#2352;&#2325;&#2366;&#2352;&#2368; &#2360;&#2381;&#2341;&#2366;&#2344;&#2368;&#2351; &#2344;&#2367;&#2343;&#2367; &#2351;&#2366; &#2349;&#2366;&#2352;&#2340; &#2360;&#2352;&#2325;&#2366;&#2352; &#2325;&#2375; &#2326;&#2352;&#2381;&#2330; &#2346;&#2352; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2352;&#2344;&#2375; &#2325;&#2368; &#2360;&#2369;&#2357;&#2367;&#2343;&#2366; &#2342;&#2368; &#2327;&#2351;&#2368;/&#2344;&#2361;&#2368; &#2342;&#2368; &#2327;&#2351;&#2368; &#2341;&#2368; &#2404; &#2350;&#2376;&#2306; &#2346;&#2381;&#2352;&#2350;&#2366;&#2339;&#2367;&#2340; &#2325;&#2352;&#2340;&#2366; &#2361;&#2370;&#2306; &#2325;&#2367; &#2337;&#2381;&#2351;&#2370;&#2335;&#2368; &#2346;&#2366;&#2360; &#2346;&#2352; &#2325;&#2368; &#2327;&#2351;&#2368; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2340;&#2341;&#2366; &#2357;&#2367;&#2352;&#2366;&#2350; &#2325;&#2375; &#2348;&#2366;&#2352;&#2375; &#2350;&#2375;&#2306; &#2332;&#2367;&#2360;&#2325;&#2375; &#2354;&#2367;&#2351;&#2375; &#2311;&#2360; &#2348;&#2367;&#2354; &#2350;&#2375;&#2306; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2349;&#2340;&#2381;&#2340;&#2366; / &#2342;&#2376;&#2344;&#2367;&#2325; &#2349;&#2340;&#2381;&#2340;&#2366; &#2350;&#2366;&#2306;&#2327;&#2366; &#2327;&#2351;&#2366; &#2361;&#2376;&#2306;, &#2325;&#2367;&#2360;&#2368; &#2349;&#2368; &#2360;&#2381;&#2340;&#2381;&#2352;&#2379;&#2340; &#2360;&#2375; &#2325;&#2379;&#2312; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2349;&#2340;&#2381;&#2340;&#2366; / &#2342;&#2376;&#2344;&#2367;&#2325; &#2349;&#2340;&#2381;&#2340;&#2366; &#2351;&#2366; &#2309;&#2344;&#2381;&#2351; &#2346;&#2366;&#2352;&#2367;&#2358;&#2381;&#2352;&#2350;&#2367;&#2325; &#2344;&#2361;&#2368;&#2306; &#2354;&#2367;&#2351;&#2366; &#2327;&#2351;&#2366; &#2361;&#2376; &#2404;
+            </p>
+            <p style="margin:0 0 24px;text-align:justify;">
+              I hereby certify that above mentioned <span class="dotted-fill" style="min-width:165px;">${empNameUpper}</span> was absent on duty from his headquarter&rsquo;s station during the period charged for in this bill on railway business and that the officer performed the journey by Rail/Sea/Road/Air and was allowed/not allowed Free Pass or Locomotion at the Expenses of Government Local Fund or Govt. of India. I certify that no TA/DA or any other remuneration has been drawn from any other source in respect of the journeys performed on Duty Pass and also for the halts for which TA/DA has been claimed in this bill.
+            </p>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-align:center;font-size:10px;margin-bottom:6px;">
+              <div style="flex:1;">......................................................<br><b>&#2346;&#2381;&#2352;&#2340;&#2367; &#2361;&#2360;&#2381;&#2340;&#2366;&#2325;&#2381;&#2359;&#2352;&#2367;&#2340; / Countersigned</b></div>
+              <div style="flex:1;">......................................................<br><b>&#2344;&#2367;&#2351;&#2306;&#2340;&#2381;&#2352;&#2325; &#2309;&#2343;&#2367;&#2325;&#2366;&#2352;&#2368; / Controlling Officer</b></div>
+              <div style="flex:1;">......................................................<br><b>&#2325;&#2366;&#2352;&#2381;&#2351;&#2366;&#2354;&#2351;-&#2346;&#2381;&#2352;&#2350;&#2369;&#2326; / Head of Office</b></div>
+              <div style="flex:1;">......................................................<br><b>&#2349;&#2340;&#2381;&#2340;&#2366; &#2350;&#2366;&#2306;&#2327;&#2344;&#2375; &#2357;&#2366;&#2354;&#2375; &#2309;&#2343;&#2367;&#2325;&#2366;&#2352;&#2368; &#2325;&#2366; &#2361;&#2360;&#2381;&#2340;&#2366;&#2325;&#2381;&#2359;&#2352;</b><br><b>Signature of Officer Claiming T.A.</b></div>
+            </div>
+            <div style="font-size:9px;line-height:1.3;border-top:1px dashed #666;padding-top:3px;">
+              <b>&#2335;&#2367;&#2346;&#2381;&#2346;&#2339;&#2368; :-</b> &#2325;&#2367;&#2360;&#2368; &#2319;&#2325; &#2352;&#2375;&#2354;&#2357;&#2375; &#2360;&#2375; &#2342;&#2370;&#2360;&#2352;&#2368; &#2352;&#2375;&#2354;&#2357;&#2375; &#2346;&#2352; &#2360;&#2381;&#2341;&#2366;&#2344;&#2366;&#2344;&#2381;&#2340;&#2352;&#2339; &#2361;&#2379;&#2344;&#2375; &#2346;&#2352; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2349;&#2340;&#2381;&#2340;&#2366; &#2348;&#2367;&#2354; &#2346;&#2352; &#2351;&#2361; &#2346;&#2381;&#2352;&#2350;&#2366;&#2339;&#2367;&#2340; &#2325;&#2367;&#2351;&#2366; &#2332;&#2366;&#2344;&#2366; &#2330;&#2366;&#2361;&#2367;&#2351;&#2375; &#2325;&#2367; &#2350;&#2369;&#2347;&#2381;&#2340; &#2346;&#2366;&#2360; &#2351;&#2366; &#2360;&#2352;&#2325;&#2366;&#2352;&#2368; &#2326;&#2352;&#2381;&#2330; &#2346;&#2352; &#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2352;&#2344;&#2375; &#2325;&#2368; &#2360;&#2369;&#2357;&#2367;&#2343;&#2366; &#2342;&#2368; &#2327;&#2351;&#2368; &#2341;&#2368; &#2351;&#2366; &#2344;<br>
+              <b>Note :-</b> On transfer from one Railway to another, certificate whether or not a Free Pass or Locomotion at Government Expenses was allowed or not should be recorded on T.A. Bills.
+            </div>
+          </div>
+        `;
+      } else {
+        const total = bucket.conv.reduce((s, x) => s + Number(x.amount || 0) * (x.includeReturn ? 2 : 1), 0);
+        const modeLabel = (bucket.conv[0] && bucket.conv[0].mode) || "Bus / Road";
+        const monthNameOnly = formatMonthName(appData.month).split(" ")[0];
+
+        const convRowsHtml = !bucket.conv.length
+          ? `<tr><td colspan="7" style="padding:20px;color:#666;">No conveyance entries for ${esc(appData.month)}.</td></tr>`
+          : bucket.conv.map((x, idx) => {
+              const outRow = `
+                <tr>
+                  <td ${x.includeReturn ? 'rowspan="2"' : ""}><b>${idx + 1}</b></td>
+                  <td>${esc(formatShortDate(x.date))}</td>
+                  <td>${esc(x.from)}</td>
+                  <td>${esc(x.to)}</td>
+                  <td>${esc(x.purpose)}</td>
+                  <td>${esc(x.km)}</td>
+                  <td>${Math.round(x.amount)}/-</td>
+                </tr>
+              `;
+              const retRow = x.includeReturn
+                ? `<tr>
+                    <td>&mdash; || &mdash;</td>
+                    <td>${esc(x.to)}</td>
+                    <td>${esc(x.from)}</td>
+                    <td>&mdash; &#2357;&#2366;&#2346;&#2360;&#2368; &mdash;</td>
+                    <td>${esc(x.km)}</td>
+                    <td>${Math.round(x.amount)}/-</td>
+                  </tr>`
+                : "";
+              return outRow + retRow;
+            }).join("");
+
+        $("paperContent").innerHTML = `
+          <div style="text-align:center;margin-bottom:8px;">
+            <h2 style="margin:0;font-size:18px;">&#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354; (CONVEYANCE BILL)</h2>
+          </div>
+          <table class="emp-meta" style="width:100%;margin-bottom:8px;">
+            <tr>
+              <td style="width:55%;"><b>&#2325;&#2352;&#2381;&#2350;&#2330;&#2366;&#2352;&#2368; &#2325;&#2366; &#2344;&#2366;&#2350; :</b> ${esc(p.nameHindi || p.name || "&mdash;")}</td>
+              <td style="width:45%;"><b>&#2346;&#2342;&#2344;&#2366;&#2350; :</b> ${esc(p.desig || "&mdash;")}</td>
+            </tr>
+            <tr>
+              <td><b>&#2325;&#2366;&#2352;&#2381;&#2351;&#2366;&#2354;&#2351; :</b> ${esc(p.hq || "&mdash;")}</td>
+              <td><b>&#2357;&#2375;&#2340;&#2344;&#2350;&#2366;&#2344; &#2352;&#2369;. :</b> ${esc(p.payScale || "&mdash;")}</td>
+            </tr>
+            <tr>
+              <td><b>&#2357;&#2375;&#2340;&#2344; :</b> &#8377;${esc(p.basic || "&mdash;")}</td>
+              <td><b>&#2309;&#2344;&#2369;&#2359;&#2306;&#2327;&#2367;&#2325; &#2348;&#2367;&#2354; &#2350;&#2366;&#2361; :</b> ${esc(monthNameOnly)} ${esc(yearOnly)}</td>
+            </tr>
+            <tr>
+              <td colspan="2"><b>&#2350;&#2379;&#2337; &#2321;&#2347; &#2325;&#2344;&#2381;&#2357;&#2375;&#2351;&#2306;&#2360; :</b> ${esc(modeLabel)}</td>
+            </tr>
+          </table>
+          <table class="rail-table">
+            <thead>
+              <tr>
+                <th style="width:42px;">&#2325;&#2381;&#2352;.</th>
+                <th style="width:88px;">&#2342;&#2367;&#2344;&#2366;&#2306;&#2325;</th>
+                <th style="width:95px;">&#2325;&#2361;&#2366;&#2305; &#2360;&#2375;</th>
+                <th style="width:95px;">&#2325;&#2361;&#2366;&#2305; &#2340;&#2325;</th>
+                <th>&#2351;&#2366;&#2340;&#2381;&#2352;&#2366; &#2325;&#2366; &#2313;&#2342;&#2381;&#2342;&#2375;&#2358;&#2381;&#2351;</th>
+                <th style="width:75px;">&#2342;&#2370;&#2352;&#2368; &#2325;&#2367;.&#2350;&#2368;.</th>
+                <th style="width:85px;">&#2352;&#2366;&#2358;&#2367; &#2352;&#2369;.&#2346;&#2376;.</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${convRowsHtml}
+              <tr>
+                <td colspan="4" rowspan="2" style="text-align:left;vertical-align:top;padding:8px;">
+                  <div style="border:1px solid #333;padding:6px 10px;display:inline-block;font-size:11px;">
+                    <b>Movement Verified</b><br>By .........................
+                  </div>
+                </td>
+                <td colspan="2" style="text-align:left;padding:6px;"><b>&#2325;&#2369;&#2354; &#2358;&#2348;&#2381;&#2342;&#2379;&#2306; &#2350;&#2375;&#2306; :</b> ${numberToIndianWords(total)}</td>
+                <td><b>${Math.round(total)}/-</b></td>
+              </tr>
+              <tr>
+                <td colspan="2" style="text-align:right;font-weight:bold;padding:6px;">&#2351;&#2379;&#2327; &#8377;</td>
+                <td style="font-weight:bold;font-size:13px;">${Math.round(total)}/-</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="sign-block" style="margin-top:14px;font-size:12px;">
+            <p style="margin:0 0 3px;">&#2346;&#2381;&#2352;&#2350;&#2366;&#2339;&#2367;&#2340; &#2325;&#2367;&#2351;&#2366; &#2332;&#2366;&#2340;&#2366; &#2361;&#2376; &#2325;&#2367; &#2350;&#2376;&#2306;&#2344;&#2375; &#2313;&#2346;&#2352;&#2381;&#2351;&#2369;&#2325;&#2381;&#2340; &#2357;&#2381;&#2351;&#2351; &#2325;&#2366; &#2346;&#2381;&#2352;&#2340;&#2381;&#2351;&#2325;&#2381;&#2359; &#2349;&#2369;&#2327;&#2340;&#2366;&#2344; &#2352;&#2375;&#2354; &#2360;&#2375;&#2357;&#2366; &#2325;&#2375; &#2354;&#2367;&#2319; &#2325;&#2367;&#2351;&#2366; &#2361;&#2376;&#2404;</p>
+            <p style="margin:0 0 28px;">&#2350;&#2366;&#2306;&#2327;&#2368; &#2327;&#2351;&#2368; &#2352;&#2325;&#2350; &#2346;&#2381;&#2352;&#2340;&#2381;&#2351;&#2325;&#2381;&#2359; &#2326;&#2352;&#2381;&#2330; &#2361;&#2376; &#2324;&#2352; &#2351;&#2361; &#2357;&#2381;&#2351;&#2351; &#2310;&#2357;&#2358;&#2381;&#2351;&#2325; &#2340;&#2341;&#2366; &#2309;&#2344;&#2367;&#2357;&#2366;&#2352;&#2381;&#2351; &#2361;&#2376;&#2404;</p>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+              <div style="font-weight:bold;">&#2346;&#2381;&#2352;&#2340;&#2367; &#2361;&#2360;&#2381;&#2340;&#2366;&#2325;&#2381;&#2359;&#2352;&#2367;&#2340;</div>
+              <div style="min-width:220px;text-align:left;line-height:1.5;">
+                <b>&#2361;&#2360;&#2381;&#2340;&#2366;&#2325;&#2381;&#2359;&#2352; :</b> _____________________<br>
+                <b>&#2344;&#2366;&#2350; :</b> ${esc(p.nameHindi || p.name || "&mdash;")}<br>
+                <b>&#2346;&#2342;&#2344;&#2366;&#2350; :</b> ${esc(p.desig || "&mdash;")}<br>
+                <b>&#2357;&#2367;&#2349;&#2366;&#2327; :</b> ${esc(p.hq || "&mdash;")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // ==================== BACKUP, RESTORE & RESET ====================
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Railway_TA_Backup_" + appData.month + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup downloaded!", "\u2B07\uFE0F");
+    }
+
+    function importBackupJson(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== "object") throw new Error("Invalid file");
+          appData = {
+            ...appData,
+            ...parsed,
+            profile: { ...appData.profile, ...(parsed.profile || {}) },
+            records: parsed.records || {}
+          };
+          saveToStorage();
+          applyProfileUI();
+          renderDepotSelectors();
+          refreshDashboard();
+          updateLockSettingsUI();
+          showToast("Backup file restored!", "\u2705");
+        } catch (err) {
+          showToast("Invalid backup JSON file!", "\u26A0\uFE0F");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function clearCurrentMonthData() {
+      if (!(await askConfirm("Clear Month Data?", "Delete all TA & Conveyance entries for " + appData.month + "?"))) return;
+      appData.records[appData.month] = { ta: [], conv: [] };
+      saveToStorage();
+      refreshDashboard();
+      showToast("Current month cleared", "\uD83D\uDDD1\uFE0F");
+    }
+
+    // ==================== BOOTSTRAP ====================
+    function initApp() {
+      setupPwaManifestAndSw();
+      loadFromStorage();
+  
+      updateLockSettingsUI();
+      playSplashAnimation();
+      renderDepotSelectors();
+      try { history.replaceState({ view: "home" }, "", ""); } catch (e) {}
+
+      const today = new Date().toISOString().slice(0, 10);
+      $("taDate").value = today;
+      $("cDate").value = today;
+      $("dashMonthPicker").value = appData.month;
+      $("dashMonthLabel").textContent = appData.month;
+
+      applyProfileUI();
+      refreshDashboard();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
